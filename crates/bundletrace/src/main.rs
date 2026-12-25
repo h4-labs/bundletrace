@@ -7,14 +7,16 @@ use bt_core::{
 };
 use bt_diff::{diff_reports, reconcile_surfaces};
 use bt_emit::{
-    emit_cli_mcp_contract, emit_cyclonedx_1_7, emit_diff_markdown, emit_html, emit_markdown,
-    emit_openapi_3_1, emit_sarif_2_1,
+    emit_cli_mcp_contract, emit_cyclonedx_1_7, emit_diff_html, emit_diff_markdown, emit_html,
+    emit_markdown, emit_openapi_3_1, emit_sarif_2_1,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
 use bt_ingest::{
     build_synthetic_asar, finalize_entries, ingest_path, IngestFileKind, IngestedBundle,
 };
-use bt_js::{analyze_js_source, inspect_webmcp_description, scan_html_content};
+use bt_js::{
+    analyze_js_source, check_known_advisories, inspect_webmcp_description, scan_html_content,
+};
 use chrono::Utc;
 use clap::{Parser, Subcommand, ValueEnum};
 use rayon::prelude::*;
@@ -40,6 +42,7 @@ enum OutputFormat {
 enum DiffFormat {
     Json,
     Markdown,
+    Html,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -135,6 +138,14 @@ enum Commands {
         #[arg(long, default_value = "CLEAR")]
         tlp: String,
     },
+    /// Offline check of recovered component versions against verified high-impact CVEs (CVE-2025-55182/66478, etc.)
+    AuditCve {
+        /// Path to bundle directory, .asar, .vsix, .crx, or existing bundletrace JSON report
+        target: PathBuf,
+        /// Exit with code 1 when any advisory finding meets or exceeds this severity
+        #[arg(long)]
+        fail_on: Option<Severity>,
+    },
     /// Run a self-contained offline synthetic demo (ASAR + HAR + OpenAPI)
     Demo,
     /// Print version and AST engine metadata
@@ -222,6 +233,36 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
     let mut webmcp_tools = Vec::new();
     let mut server_actions = Vec::new();
     let mut crypto_assets = Vec::new();
+    let mut bundler_set = BTreeSet::new();
+    let mut native_binaries = Vec::new();
+    for nb in &bundle.native_binaries {
+        native_binaries.push(format!(
+            "{} ({}, sig={})",
+            nb.path,
+            nb.format,
+            match nb.signature_present {
+                Some(true) => "present",
+                Some(false) => "missing",
+                None => "n/a",
+            }
+        ));
+        if nb.signature_present == Some(false) {
+            findings.push(make_ext_finding(
+                "BT-BIN-001",
+                "Embedded native binary lacks signature table",
+                Severity::Low,
+                Confidence::High,
+                "CWE-347",
+                &nb.path,
+                format!("{} sha256={}", nb.format, &nb.sha256[..12]),
+                format!(
+                    "Packaged {} binary '{}' carries no PE WIN_CERTIFICATE or Mach-O LC_CODE_SIGNATURE table.",
+                    nb.format, nb.path
+                ),
+                "Code-sign bundled native executables/addons prior to packaging.",
+            ));
+        }
+    }
     let mut service_agg: BTreeMap<(String, String), (BTreeSet<String>, BTreeSet<String>)> =
         BTreeMap::new();
 
@@ -416,6 +457,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
             stats.parse_errors += 1;
         }
         components.extend(res.components);
+        bundler_set.extend(res.bundlers);
         endpoints.extend(res.endpoints);
         ipc_channels.extend(res.ipc_channels);
         webmcp_tools.extend(res.webmcp_tools);
@@ -447,6 +489,11 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         comp_map.entry(k).or_insert(c);
     }
     let components: Vec<_> = comp_map.into_values().collect();
+    for cve_f in check_known_advisories(&components) {
+        if findings.len() < limits.max_findings {
+            findings.push(cve_f);
+        }
+    }
 
     // Sort findings deterministically (highest severity first).
     findings.sort_by(|a, b| {
@@ -489,6 +536,8 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         server_actions,
         crypto_assets,
         external_services,
+        bundlers: bundler_set.into_iter().collect(),
+        native_binaries,
         extension: bundle.extension,
         findings,
         stats,
@@ -786,6 +835,26 @@ fn run() -> Result<ExitCode> {
                 Ok(ExitCode::SUCCESS)
             }
         }
+        Commands::AuditCve { target, fail_on } => {
+            let limits = ScanLimits::default();
+            let rep = load_report_or_scan(&target, &limits, &logger)?;
+            let hits = check_known_advisories(&rep.components);
+            let max_sev = hits.iter().map(|f| f.severity).max();
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "target": rep.target,
+                    "componentsChecked": rep.components.len(),
+                    "advisoriesMatched": hits.len(),
+                    "findings": hits,
+                }))?
+            );
+            if check_threshold(max_sev, fail_on) {
+                Ok(ExitCode::from(1))
+            } else {
+                Ok(ExitCode::SUCCESS)
+            }
+        }
         Commands::Diff {
             before,
             after,
@@ -800,6 +869,7 @@ fn run() -> Result<ExitCode> {
             let rendered = match format {
                 DiffFormat::Json => serde_json::to_string_pretty(&diff)?,
                 DiffFormat::Markdown => emit_diff_markdown(&diff),
+                DiffFormat::Html => emit_diff_html(&diff),
             };
             write_output(out.as_deref(), &rendered)?;
             if check_threshold(diff.max_regression_severity(), fail_on) {
