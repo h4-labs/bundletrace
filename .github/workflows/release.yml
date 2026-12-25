@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -10,7 +11,7 @@ permissions:
   attestations: write
 
 jobs:
-  build:
+  build-core:
     strategy:
       fail-fast: false
       matrix:
@@ -21,12 +22,6 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             ext: ".exe"
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            ext: ""
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            ext: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -55,8 +50,37 @@ jobs:
           name: release-${{ matrix.target }}
           path: dist/*
 
+  build-macos:
+    continue-on-error: true
+    timeout-minutes: 25
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: cargo build --release --locked --bin bundletrace --target ${{ matrix.target }}
+      - name: Package archive
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          tar -czf "dist/bundletrace-${TAG}-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" bundletrace -C "${GITHUB_WORKSPACE}" LICENSE README.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/*
+
   publish:
-    needs: build
+    needs: [build-core, build-macos]
+    if: always() && needs.build-core.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -66,6 +90,7 @@ jobs:
       - name: Checksums
         run: |
           cd dist
+          ls -la
           sha256sum bundletrace-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: actions/attest-build-provenance@v2
