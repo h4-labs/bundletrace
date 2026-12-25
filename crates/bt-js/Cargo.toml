@@ -1,0 +1,25 @@
+[package]
+name = "bt-js"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic oxc AST, semantic taint, API/IPC/WebMCP/RSC/CBOM analyzer for bundled JS/TS"
+
+[dependencies]
+bt-core.workspace = true
+oxc_allocator.workspace = true
+oxc_ast.workspace = true
+oxc_ast_visit.workspace = true
+oxc_parser.workspace = true
+oxc_semantic.workspace = true
+oxc_span.workspace = true
+oxc_syntax.workspace = true
+petgraph.workspace = true
+rayon.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
