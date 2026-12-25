@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "sources": [
+    "webpack:///./node_modules/lodash-es/merge.js",
+    "webpack:///./node_modules/@tanstack/query-core/index.js",
+    "webpack:///./src/client.ts"
+  ],
+  "mappings": ""
+}

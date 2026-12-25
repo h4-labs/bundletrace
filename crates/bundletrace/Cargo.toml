@@ -1,0 +1,24 @@
+[package]
+name = "bundletrace"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Offline Rust analyzer for JS bundles, Electron ASAR, VSIX/CRX extensions, and passive HAR captures"
+
+[[bin]]
+name = "bundletrace"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+bt-core.workspace = true
+bt-diff.workspace = true
+bt-emit.workspace = true
+bt-har.workspace = true
+bt-ingest.workspace = true
+bt-js.workspace = true
+chrono.workspace = true
+clap.workspace = true
+rayon.workspace = true
+serde_json.workspace = true
+zip.workspace = true

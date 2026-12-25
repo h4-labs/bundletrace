@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: Synthetic Sample API
+  version: 1.0.0
+servers:
+  - url: https://api.synthetic.example
+paths:
+  /v1/users/{id}:
+    get:
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: include
+      responses:
+        "200":
+          description: User record
