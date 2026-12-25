@@ -133,7 +133,7 @@ fn secret_patterns() -> &'static Vec<(&'static str, Regex)> {
             ("aws-access-key", Regex::new(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b").expect("regex")),
             ("github-token", Regex::new(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b").expect("regex")),
             ("github-pat", Regex::new(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b").expect("regex")),
-            ("openai-or-anthropic-key", Regex::new(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b").expect("regex")),
+            ("openai-or-anthropic-key", Regex::new(r"\bsk-(?:(?:proj|ant)-[A-Za-z0-9_-]{32,}|[A-Za-z0-9]{40,})\b").expect("regex")),
             ("slack-token", Regex::new(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b").expect("regex")),
             ("stripe-live-key", Regex::new(r"\b(?:sk|rk)_live_[0-9A-Za-z]{16,}\b").expect("regex")),
             ("google-api-key", Regex::new(r"\bAIza[0-9A-Za-z_-]{35}\b").expect("regex")),
@@ -213,6 +213,14 @@ mod tests {
         assert_eq!(found.kind, "github-token");
         assert!(!found.hint.contains("1234567890"));
         assert!(found.hint.contains("redacted"));
+
+        // Locale/chunk names like sk-SK-<hash> must not trigger OpenAI/Anthropic key detection.
+        assert!(detect_secret("./sk-SK-AB12CD34EF56GH78.js").is_none());
+        let fake_sk = ["sk-", &"A".repeat(42)].concat();
+        assert_eq!(
+            detect_secret(&fake_sk).unwrap().kind,
+            "openai-or-anthropic-key"
+        );
     }
 
     #[test]

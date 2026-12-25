@@ -1436,7 +1436,16 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
         }
 
         // 8. Crypto API calls for CycloneDX 1.7 CBOM.
-        if callee == "createCipher" || callee.ends_with("crypto.createCipher") {
+        let is_node_create_cipher = callee.ends_with("crypto.createCipher")
+            || (callee == "createCipher"
+                && it.arguments.len() == 2
+                && it
+                    .arguments
+                    .first()
+                    .and_then(Argument::as_expression)
+                    .and_then(|e| self.expr_string_value(e))
+                    .is_some());
+        if is_node_create_cipher {
             self.push_finding(
                 "BT-CRYPTO-001",
                 "Deprecated crypto.createCipher API used",
