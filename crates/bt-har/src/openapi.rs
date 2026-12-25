@@ -21,7 +21,10 @@ pub enum OpenApiError {
     Parse(String),
 }
 
-pub fn parse_openapi_file(path: &Path, limits: &ScanLimits) -> Result<Vec<EndpointRecord>, OpenApiError> {
+pub fn parse_openapi_file(
+    path: &Path,
+    limits: &ScanLimits,
+) -> Result<Vec<EndpointRecord>, OpenApiError> {
     let meta = fs::metadata(path).map_err(|e| OpenApiError::Io {
         path: path.display().to_string(),
         source: e,
@@ -35,11 +38,17 @@ pub fn parse_openapi_file(path: &Path, limits: &ScanLimits) -> Result<Vec<Endpoi
         path: path.display().to_string(),
         source: e,
     })?;
-    let label = path.file_name().and_then(|n| n.to_str()).unwrap_or("openapi.json");
+    let label = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("openapi.json");
     parse_openapi_bytes(&bytes, label)
 }
 
-pub fn parse_openapi_bytes(bytes: &[u8], source_label: &str) -> Result<Vec<EndpointRecord>, OpenApiError> {
+pub fn parse_openapi_bytes(
+    bytes: &[u8],
+    source_label: &str,
+) -> Result<Vec<EndpointRecord>, OpenApiError> {
     let root: Value = if bytes.iter().copied().find(|b| !b.is_ascii_whitespace()) == Some(b'{') {
         serde_json::from_slice(bytes).map_err(|e| OpenApiError::Parse(e.to_string()))?
     } else {
@@ -77,7 +86,7 @@ pub fn parse_openapi_bytes(bytes: &[u8], source_label: &str) -> Result<Vec<Endpo
             continue;
         };
         let joined = if !base_path.is_empty() && !raw_path.starts_with(&base_path) {
-            format!("{base_path}/{}" , raw_path.trim_start_matches('/'))
+            format!("{base_path}/{}", raw_path.trim_start_matches('/'))
         } else {
             raw_path.clone()
         };
@@ -132,10 +141,8 @@ pub fn parse_openapi_bytes(bytes: &[u8], source_label: &str) -> Result<Vec<Endpo
                 status_codes.sort();
             }
 
-            let id = sha256_hex(
-                format!("openapi|{method}|{norm_path}").as_bytes(),
-            )[..12]
-                .to_string();
+            let id =
+                sha256_hex(format!("openapi|{method}|{norm_path}").as_bytes())[..12].to_string();
             out.push(EndpointRecord {
                 id,
                 method,

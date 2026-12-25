@@ -6,7 +6,7 @@ use bt_core::{
 };
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    ArrowFunctionExpression, Argument, AssignmentExpression, AssignmentTarget, BinaryExpression,
+    Argument, ArrowFunctionExpression, AssignmentExpression, AssignmentTarget, BinaryExpression,
     CallExpression, Expression, Function, NewExpression, ObjectExpression, ObjectPropertyKind,
     PropertyKey, VariableDeclarator,
 };
@@ -179,6 +179,7 @@ impl<'s> FileAnalyzer<'s> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn record_endpoint(
         &mut self,
         raw_url: &str,
@@ -273,7 +274,13 @@ impl<'s> FileAnalyzer<'s> {
 
         let m = method.to_ascii_uppercase();
         let id = sha256_hex(
-            format!("{}|{}|{}|{path_template}", self.file, m, host.as_deref().unwrap_or("")).as_bytes(),
+            format!(
+                "{}|{}|{}|{path_template}",
+                self.file,
+                m,
+                host.as_deref().unwrap_or("")
+            )
+            .as_bytes(),
         )[..12]
             .to_string();
         self.out.endpoints.push(EndpointRecord {
@@ -300,7 +307,10 @@ impl<'s> FileAnalyzer<'s> {
         });
     }
 
-    fn object_keys_and_method(&self, obj: &ObjectExpression<'_>) -> (String, Vec<String>, Vec<String>) {
+    fn object_keys_and_method(
+        &self,
+        obj: &ObjectExpression<'_>,
+    ) -> (String, Vec<String>, Vec<String>) {
         let mut method = "ANY".to_string();
         let mut auth = BTreeSet::new();
         let mut body_keys = BTreeSet::new();
@@ -351,7 +361,11 @@ impl<'s> FileAnalyzer<'s> {
                 _ => {}
             }
         }
-        (method, auth.into_iter().collect(), body_keys.into_iter().collect())
+        (
+            method,
+            auth.into_iter().collect(),
+            body_keys.into_iter().collect(),
+        )
     }
 
     fn extract_body_keys(&self, expr: &Expression<'_>, out: &mut BTreeSet<String>) {
@@ -365,11 +379,11 @@ impl<'s> FileAnalyzer<'s> {
                     }
                 }
             }
-            Expression::CallExpression(c) => {
-                if self.callee_chain(&c.callee).as_deref() == Some("JSON.stringify") {
-                    if let Some(first) = c.arguments.first().and_then(Argument::as_expression) {
-                        self.extract_body_keys(first, out);
-                    }
+            Expression::CallExpression(c)
+                if self.callee_chain(&c.callee).as_deref() == Some("JSON.stringify") =>
+            {
+                if let Some(first) = c.arguments.first().and_then(Argument::as_expression) {
+                    self.extract_body_keys(first, out);
                 }
             }
             _ => {}
@@ -383,7 +397,11 @@ impl<'s> FileAnalyzer<'s> {
                 let text = self.span_text(m.span);
                 if matches!(
                     text,
-                    "location.search" | "window.location.search" | "location.hash" | "window.name" | "document.URL"
+                    "location.search"
+                        | "window.location.search"
+                        | "location.hash"
+                        | "window.name"
+                        | "document.URL"
                 ) {
                     return Some(TaintInfo {
                         origin: text.to_string(),
@@ -451,7 +469,9 @@ impl<'s> FileAnalyzer<'s> {
                         for sp in &so.properties {
                             if let ObjectPropertyKind::ObjectProperty(spv) = sp {
                                 if prop_key_name(&spv.key).as_deref() == Some("properties") {
-                                    if let Expression::ObjectExpression(po) = spv.value.get_inner_expression() {
+                                    if let Expression::ObjectExpression(po) =
+                                        spv.value.get_inner_expression()
+                                    {
                                         for pp in &po.properties {
                                             if let ObjectPropertyKind::ObjectProperty(ppv) = pp {
                                                 if let Some(pk) = prop_key_name(&ppv.key) {
@@ -470,7 +490,9 @@ impl<'s> FileAnalyzer<'s> {
                     if body.contains("readonlyhint: true") || body.contains("readonlyhint:true") {
                         read_only = true;
                     }
-                    if body.contains("destructivehint: true") || body.contains("destructivehint:true") {
+                    if body.contains("destructivehint: true")
+                        || body.contains("destructivehint:true")
+                    {
                         destructive = true;
                     }
                     if body.contains("confirm") || body.contains("userinteraction") {
@@ -488,9 +510,8 @@ impl<'s> FileAnalyzer<'s> {
         }
         input_keys.sort();
         let indicators = inspect_webmcp_description(&desc);
-        let schema_sha256 = sha256_hex(
-            format!("{name}|{desc}|{}", input_keys.join(",")).as_bytes(),
-        );
+        let schema_sha256 =
+            sha256_hex(format!("{name}|{desc}|{}", input_keys.join(",")).as_bytes());
         let (line, col) = self.loc(span);
         if !indicators.is_empty() {
             self.push_finding(
@@ -519,7 +540,8 @@ impl<'s> FileAnalyzer<'s> {
                 None,
                 span,
                 format!("tool={name} destructiveHint=true"),
-                "Tool declares destructiveHint without a visible confirmation requirement.".to_string(),
+                "Tool declares destructiveHint without a visible confirmation requirement."
+                    .to_string(),
                 "Require explicit human confirmation before invoking destructive WebMCP actions.",
                 None,
             );
@@ -560,11 +582,25 @@ impl<'s> FileAnalyzer<'s> {
                 };
                 let val_txt = self.span_text(kv.value.span()).trim();
                 let unsafe_pair = match k.as_str() {
-                    "nodeIntegration" if val_txt == "true" => Some(("BT-ELECTRON-001", Severity::Critical, "nodeIntegration: true")),
-                    "contextIsolation" if val_txt == "false" => Some(("BT-ELECTRON-002", Severity::High, "contextIsolation: false")),
-                    "sandbox" if val_txt == "false" => Some(("BT-ELECTRON-003", Severity::High, "sandbox: false")),
-                    "webSecurity" if val_txt == "false" => Some(("BT-ELECTRON-004", Severity::High, "webSecurity: false")),
-                    "allowRunningInsecureContent" if val_txt == "true" => Some(("BT-ELECTRON-005", Severity::Medium, "allowRunningInsecureContent: true")),
+                    "nodeIntegration" if val_txt == "true" => Some((
+                        "BT-ELECTRON-001",
+                        Severity::Critical,
+                        "nodeIntegration: true",
+                    )),
+                    "contextIsolation" if val_txt == "false" => {
+                        Some(("BT-ELECTRON-002", Severity::High, "contextIsolation: false"))
+                    }
+                    "sandbox" if val_txt == "false" => {
+                        Some(("BT-ELECTRON-003", Severity::High, "sandbox: false"))
+                    }
+                    "webSecurity" if val_txt == "false" => {
+                        Some(("BT-ELECTRON-004", Severity::High, "webSecurity: false"))
+                    }
+                    "allowRunningInsecureContent" if val_txt == "true" => Some((
+                        "BT-ELECTRON-005",
+                        Severity::Medium,
+                        "allowRunningInsecureContent: true",
+                    )),
                     _ => None,
                 };
                 if let Some((rule, sev, desc)) = unsafe_pair {
@@ -633,11 +669,7 @@ impl<'s> FileAnalyzer<'s> {
             return;
         }
         if let Some(m) = detect_secret(value) {
-            let sev = if m.kind == "discord-webhook" {
-                Severity::High
-            } else {
-                Severity::High
-            };
+            let sev = Severity::High;
             let rule = if m.kind == "discord-webhook" {
                 "BT-SC-WEBHOOK-001"
             } else {
@@ -667,7 +699,14 @@ impl<'s> FileAnalyzer<'s> {
             );
         }
         let lower = value.to_ascii_lowercase();
-        for needle in [".aws/credentials", ".ssh/id_rsa", ".ssh/id_ed25519", ".npmrc", ".gitconfig", "login data"] {
+        for needle in [
+            ".aws/credentials",
+            ".ssh/id_rsa",
+            ".ssh/id_ed25519",
+            ".npmrc",
+            ".gitconfig",
+            "login data",
+        ] {
             if lower.contains(needle) {
                 self.push_finding(
                     "BT-SC-CREDREAD-001",
@@ -724,24 +763,64 @@ fn is_noise_path(path: &str) -> bool {
 
 fn is_dangerous_sink(callee: &str) -> Option<(&'static str, Severity, &'static str, &'static str)> {
     let tail = callee.rsplit('.').next().unwrap_or(callee);
-    if matches!(tail, "exec" | "execSync" | "execFile" | "execFileSync" | "spawn" | "spawnSync")
-        && (callee == tail || callee.contains("child_process") || callee.contains("cp."))
+    if matches!(
+        tail,
+        "exec" | "execSync" | "execFile" | "execFileSync" | "spawn" | "spawnSync"
+    ) && (callee == tail || callee.contains("child_process") || callee.contains("cp."))
     {
-        return Some(("BT-TAINT-EXEC-001", Severity::Critical, "CWE-78", "Tainted input reaches command execution sink"));
+        return Some((
+            "BT-TAINT-EXEC-001",
+            Severity::Critical,
+            "CWE-78",
+            "Tainted input reaches command execution sink",
+        ));
     }
     if callee == "eval" || callee == "window.eval" {
-        return Some(("BT-TAINT-EVAL-001", Severity::High, "CWE-94", "Tainted input reaches dynamic eval sink"));
+        return Some((
+            "BT-TAINT-EVAL-001",
+            Severity::High,
+            "CWE-94",
+            "Tainted input reaches dynamic eval sink",
+        ));
     }
     if callee.ends_with("shell.openExternal") || callee.ends_with("shell.openPath") {
-        return Some(("BT-TAINT-SHELL-001", Severity::High, "CWE-88", "Tainted input reaches Electron shell.openExternal/openPath"));
+        return Some((
+            "BT-TAINT-SHELL-001",
+            Severity::High,
+            "CWE-88",
+            "Tainted input reaches Electron shell.openExternal/openPath",
+        ));
     }
-    if matches!(tail, "readFile" | "readFileSync" | "writeFile" | "writeFileSync" | "unlink" | "unlinkSync" | "rm" | "rmSync" | "createReadStream")
-        && (callee.contains("fs.") || callee.contains("promises."))
+    if matches!(
+        tail,
+        "readFile"
+            | "readFileSync"
+            | "writeFile"
+            | "writeFileSync"
+            | "unlink"
+            | "unlinkSync"
+            | "rm"
+            | "rmSync"
+            | "createReadStream"
+    ) && (callee.contains("fs.") || callee.contains("promises."))
     {
-        return Some(("BT-TAINT-FS-001", Severity::High, "CWE-22", "Tainted input reaches filesystem path sink"));
+        return Some((
+            "BT-TAINT-FS-001",
+            Severity::High,
+            "CWE-22",
+            "Tainted input reaches filesystem path sink",
+        ));
     }
-    if matches!(tail, "insertAdjacentHTML") || callee == "document.write" || callee == "document.writeln" {
-        return Some(("BT-TAINT-XSS-001", Severity::High, "CWE-79", "Tainted input reaches DOM HTML injection sink"));
+    if matches!(tail, "insertAdjacentHTML")
+        || callee == "document.write"
+        || callee == "document.writeln"
+    {
+        return Some((
+            "BT-TAINT-XSS-001",
+            Severity::High,
+            "CWE-79",
+            "Tainted input reaches DOM HTML injection sink",
+        ));
     }
     None
 }
@@ -780,7 +859,8 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                         None,
                         it.span,
                         format!("{} = <tainted>", self.span_text(m.span)),
-                        "Untrusted input flows into a raw HTML sink without sanitization.".to_string(),
+                        "Untrusted input flows into a raw HTML sink without sanitization."
+                            .to_string(),
                         "Use textContent or a vetted sanitizer such as DOMPurify.",
                         Some(chain),
                     );
@@ -834,8 +914,11 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                 }
             }
             "BrowserWindow" | "electron.BrowserWindow" => {
-                if let Some(Expression::ObjectExpression(opts)) =
-                    it.arguments.first().and_then(Argument::as_expression).map(Expression::get_inner_expression)
+                if let Some(Expression::ObjectExpression(opts)) = it
+                    .arguments
+                    .first()
+                    .and_then(Argument::as_expression)
+                    .map(Expression::get_inner_expression)
                 {
                     self.inspect_browser_window_opts(opts, it.span);
                 }
@@ -901,7 +984,10 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
         }
 
         // 2. Bulk process.env serialization check (extension supply-chain indicator).
-        if matches!(callee.as_str(), "JSON.stringify" | "Object.keys" | "Object.entries" | "Object.values") {
+        if matches!(
+            callee.as_str(),
+            "JSON.stringify" | "Object.keys" | "Object.entries" | "Object.values"
+        ) {
             if let Some(first) = it.arguments.first().and_then(Argument::as_expression) {
                 if self.span_text(first.span()).trim() == "process.env" {
                     let is_serialize = callee == "JSON.stringify";
@@ -928,7 +1014,10 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
         }
 
         // 3. HTTP clients: fetch, axios, ky, xhr.open.
-        if matches!(callee.as_str(), "fetch" | "window.fetch" | "globalThis.fetch") {
+        if matches!(
+            callee.as_str(),
+            "fetch" | "window.fetch" | "globalThis.fetch"
+        ) {
             if let Some(first) = it.arguments.first().and_then(Argument::as_expression) {
                 if let Some(url_str) = self.expr_string_value(first) {
                     let (method, auth, body) = it
@@ -964,12 +1053,17 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
             .or_else(|| callee.strip_prefix("ky."))
         {
             let m = rest.to_ascii_uppercase();
-            if matches!(m.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS") {
+            if matches!(
+                m.as_str(),
+                "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
+            ) {
                 if let Some(first) = it.arguments.first().and_then(Argument::as_expression) {
                     if let Some(url_str) = self.expr_string_value(first) {
                         let mut body = Vec::new();
                         if matches!(m.as_str(), "POST" | "PUT" | "PATCH") {
-                            if let Some(arg2) = it.arguments.get(1).and_then(Argument::as_expression) {
+                            if let Some(arg2) =
+                                it.arguments.get(1).and_then(Argument::as_expression)
+                            {
                                 let mut set = BTreeSet::new();
                                 self.extract_body_keys(arg2, &mut set);
                                 body = set.into_iter().collect();
@@ -1033,7 +1127,10 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                 it.arguments.first().and_then(Argument::as_expression),
                 it.arguments.get(1).and_then(Argument::as_expression),
             ) {
-                if let (Some(m), Some(u)) = (self.expr_string_value(m_expr), self.expr_string_value(u_expr)) {
+                if let (Some(m), Some(u)) = (
+                    self.expr_string_value(m_expr),
+                    self.expr_string_value(u_expr),
+                ) {
                     if matches!(
                         m.to_ascii_uppercase().as_str(),
                         "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
@@ -1055,7 +1152,8 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
         }
 
         // 4. Next.js Server Actions / RSC references (CVE-2025-55182 surface).
-        if callee.ends_with("createServerReference") || callee.ends_with("registerServerReference") {
+        if callee.ends_with("createServerReference") || callee.ends_with("registerServerReference")
+        {
             let id = it
                 .arguments
                 .first()
@@ -1123,7 +1221,9 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                 for p in &o.properties {
                     if let ObjectPropertyKind::ObjectProperty(kv) = p {
                         if prop_key_name(&kv.key).as_deref() == Some("tools") {
-                            if let Expression::ArrayExpression(arr) = kv.value.get_inner_expression() {
+                            if let Expression::ArrayExpression(arr) =
+                                kv.value.get_inner_expression()
+                            {
                                 for el in &arr.elements {
                                     if let Some(Expression::ObjectExpression(to)) =
                                         el.as_expression().map(Expression::get_inner_expression)
@@ -1228,26 +1328,27 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
             let (line, col) = self.loc(it.span);
             if let Some(api_expr) = it.arguments.get(1).and_then(Argument::as_expression) {
                 let api_text = self.span_text(api_expr.span());
-                if api_text.contains("ipcRenderer.invoke(")
+                if (api_text.contains("ipcRenderer.invoke(")
                     || api_text.contains("ipcRenderer.send(")
-                    || api_text.contains("...ipcRenderer")
+                    || api_text.contains("...ipcRenderer"))
+                    && !api_text.contains("includes(")
+                    && !api_text.contains("validChannels")
+                    && api_text.contains("(channel")
                 {
-                    if !api_text.contains("includes(") && !api_text.contains("validChannels") && api_text.contains("(channel") {
-                        self.push_finding(
-                            "BT-IPC-002",
-                            "Unrestricted Electron IPC bridge exposed to renderer",
-                            Severity::High,
-                            Confidence::Heuristic,
-                            "electron-ipc",
-                            Some("CWE-276"),
-                            None,
-                            it.span,
-                            format!("exposeInMainWorld('{bridge}', ...)"),
-                            "Preload bridge forwards arbitrary channel names to ipcRenderer without an allowlist check.".to_string(),
-                            "Expose narrow, typed wrapper functions per IPC channel instead of forwarding generic channel arguments.",
-                            None,
-                        );
-                    }
+                    self.push_finding(
+                        "BT-IPC-002",
+                        "Unrestricted Electron IPC bridge exposed to renderer",
+                        Severity::High,
+                        Confidence::Heuristic,
+                        "electron-ipc",
+                        Some("CWE-276"),
+                        None,
+                        it.span,
+                        format!("exposeInMainWorld('{bridge}', ...)"),
+                        "Preload bridge forwards arbitrary channel names to ipcRenderer without an allowlist check.".to_string(),
+                        "Expose narrow, typed wrapper functions per IPC channel instead of forwarding generic channel arguments.",
+                        None,
+                    );
                 }
             }
             self.out.ipc_channels.push(IpcChannel {
@@ -1411,11 +1512,24 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
         };
         self.inspect_string_security(s, it.span);
         // Capture standalone absolute API URLs (marked heuristic so real fetch/HAR calls stay high-confidence).
-        if (s.starts_with("https://") || s.starts_with("http://") || s.starts_with("wss://") || s.starts_with("ws://"))
+        if (s.starts_with("https://")
+            || s.starts_with("http://")
+            || s.starts_with("wss://")
+            || s.starts_with("ws://"))
             && s.len() <= 512
         {
             if let Some((h, sc)) = parse_host_scheme(s) {
-                if !matches!(h.as_str(), "www.w3.org" | "schemas.openxmlformats.org" | "json-schema.org" | "reactjs.org" | "react.dev" | "developer.mozilla.org" | "github.com" | "registry.npmjs.org") {
+                if !matches!(
+                    h.as_str(),
+                    "www.w3.org"
+                        | "schemas.openxmlformats.org"
+                        | "json-schema.org"
+                        | "reactjs.org"
+                        | "react.dev"
+                        | "developer.mozilla.org"
+                        | "github.com"
+                        | "registry.npmjs.org"
+                ) {
                     let (line, col) = self.loc(it.span);
                     let path = normalize_route_path(s);
                     self.out.raw_urls.push((h, sc, path, line, col));
@@ -1453,7 +1567,9 @@ pub fn analyze_js_source(file: &str, source: &str, max_findings: usize) -> JsFil
     let banners = extract_banner_components(source, file);
 
     let allocator = Allocator::default();
-    let source_type = SourceType::from_path(file).unwrap_or_default().with_module(true);
+    let source_type = SourceType::from_path(file)
+        .unwrap_or_default()
+        .with_module(true);
     let parsed = Parser::new(&allocator, source, source_type).parse();
 
     // Build semantic scope/symbol tables (never fails compilation on minor minified syntax quirks).
@@ -1471,7 +1587,12 @@ pub fn analyze_js_source(file: &str, source: &str, max_findings: usize) -> JsFil
     // Deduplicate identical endpoints discovered within the same file.
     let mut dedup: BTreeMap<String, EndpointRecord> = BTreeMap::new();
     for ep in analyzer.out.endpoints.drain(..) {
-        let k = format!("{}|{}|{}", ep.method, ep.host.as_deref().unwrap_or(""), ep.path_template);
+        let k = format!(
+            "{}|{}|{}",
+            ep.method,
+            ep.host.as_deref().unwrap_or(""),
+            ep.path_template
+        );
         dedup.entry(k).or_insert(ep);
     }
     analyzer.out.endpoints = dedup.into_values().collect();
@@ -1527,14 +1648,20 @@ const hidden = "ok{bidi}evil{vs_run}";
         let res = analyze_js_source("bundle.js", &src, 100);
         assert!(!res.parse_error);
         let rules: BTreeSet<&str> = res.findings.iter().map(|f| f.rule_id.as_str()).collect();
-        assert!(rules.contains("BT-SEC-001"), "missing secret rule: {rules:?}");
+        assert!(
+            rules.contains("BT-SEC-001"),
+            "missing secret rule: {rules:?}"
+        );
         assert!(rules.contains("BT-WEBMCP-001"));
         assert!(rules.contains("BT-WEBMCP-002"));
         assert!(rules.contains("BT-CRYPTO-001"));
         assert!(rules.contains("BT-TAINT-EXEC-001"));
         assert!(rules.contains("BT-TAINT-XSS-001"));
         assert_eq!(
-            res.findings.iter().filter(|f| f.rule_id == "BT-TAINT-XSS-001").count(),
+            res.findings
+                .iter()
+                .filter(|f| f.rule_id == "BT-TAINT-XSS-001")
+                .count(),
             1,
             "taint leaked into unrelated function scope!"
         );

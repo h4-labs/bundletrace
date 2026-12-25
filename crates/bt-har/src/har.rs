@@ -46,7 +46,10 @@ pub fn parse_har_file(path: &Path, limits: &ScanLimits) -> Result<HarParseResult
         path: path.display().to_string(),
         source: e,
     })?;
-    let label = path.file_name().and_then(|n| n.to_str()).unwrap_or("capture.har");
+    let label = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("capture.har");
     parse_har_bytes(&bytes, label, limits)
 }
 
@@ -120,6 +123,7 @@ fn collect_top_json_keys(text: &str) -> (BTreeSet<String>, Option<(&'static str,
     (keys, secret_hit)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_finding(
     rule_id: &str,
     title: &str,
@@ -164,8 +168,7 @@ pub fn parse_har_bytes(
             limit: limits.max_har_bytes,
         });
     }
-    let root: Value =
-        serde_json::from_slice(bytes).map_err(|e| HarError::Json(e.to_string()))?;
+    let root: Value = serde_json::from_slice(bytes).map_err(|e| HarError::Json(e.to_string()))?;
     let Some(entries) = root
         .get("log")
         .and_then(|l| l.get("entries"))
@@ -271,11 +274,8 @@ pub fn parse_har_bytes(
                 }
             }
         }
-        let secret_qkeys: Vec<String> = qkeys
-            .iter()
-            .filter(|k| is_secret_key(k))
-            .cloned()
-            .collect();
+        let secret_qkeys: Vec<String> =
+            qkeys.iter().filter(|k| is_secret_key(k)).cloned().collect();
 
         // Check plaintext HTTP/WS transport with auth credentials.
         if let (Some(h), Some(s)) = (&host, &scheme) {
@@ -290,10 +290,13 @@ pub fn parse_har_bytes(
                     source_label,
                     entry_num,
                     format!("{method} {s}://{h}{path_template}"),
-                    "HAR entry sends authentication headers or cookies over non-localhost HTTP/WS.".to_string(),
+                    "HAR entry sends authentication headers or cookies over non-localhost HTTP/WS."
+                        .to_string(),
                     "Enforce HTTPS/WSS with HSTS and reject plaintext credentialed requests.",
                 );
-                if seen_findings.insert(f.fingerprint.clone()) && result.findings.len() < limits.max_findings {
+                if seen_findings.insert(f.fingerprint.clone())
+                    && result.findings.len() < limits.max_findings
+                {
                     result.findings.push(f);
                 }
             }
@@ -313,7 +316,9 @@ pub fn parse_har_bytes(
                 "Sensitive parameter name observed in URL query string (values redacted). Query strings leak via logs and Referer headers.".to_string(),
                 "Move tokens and API keys to Authorization headers or HttpOnly cookies.",
             );
-            if seen_findings.insert(f.fingerprint.clone()) && result.findings.len() < limits.max_findings {
+            if seen_findings.insert(f.fingerprint.clone())
+                && result.findings.len() < limits.max_findings
+            {
                 result.findings.push(f);
             }
         }
@@ -332,7 +337,9 @@ pub fn parse_har_bytes(
                 "URL in HAR contains embedded userinfo (redacted).".to_string(),
                 "Remove embedded credentials from URLs and use proper Authorization headers.",
             );
-            if seen_findings.insert(f.fingerprint.clone()) && result.findings.len() < limits.max_findings {
+            if seen_findings.insert(f.fingerprint.clone())
+                && result.findings.len() < limits.max_findings
+            {
                 result.findings.push(f);
             }
         }
@@ -351,7 +358,9 @@ pub fn parse_har_bytes(
                 "Observed a Next-Action RPC request. Ensure authentication, authorization, and patched React Server Components dependencies (CVE-2025-55182).".to_string(),
                 "Enforce per-action auth checks inside each Server Action and keep Next.js/react-server-dom-* patched.",
             );
-            if seen_findings.insert(f.fingerprint.clone()) && result.findings.len() < limits.max_findings {
+            if seen_findings.insert(f.fingerprint.clone())
+                && result.findings.len() < limits.max_findings
+            {
                 result.findings.push(f);
             }
         }
@@ -391,7 +400,9 @@ pub fn parse_har_bytes(
                 "Response payload matched a high-confidence credential pattern (value redacted).".to_string(),
                 "Avoid returning raw API tokens, keys, or long-lived secrets in JSON API responses.",
             );
-            if seen_findings.insert(f.fingerprint.clone()) && result.findings.len() < limits.max_findings {
+            if seen_findings.insert(f.fingerprint.clone())
+                && result.findings.len() < limits.max_findings
+            {
                 result.findings.push(f);
             }
         }
@@ -400,7 +411,8 @@ pub fn parse_har_bytes(
         let agg = aggs.entry(key).or_insert_with(|| EndpointAgg {
             method,
             path_template,
-            host: host.or_else(|| parsed_url.and_then(|u| u.host_str().map(str::to_ascii_lowercase))),
+            host: host
+                .or_else(|| parsed_url.and_then(|u| u.host_str().map(str::to_ascii_lowercase))),
             scheme,
             first_entry: entry_num,
             ..Default::default()
@@ -489,7 +501,9 @@ mod tests {
         assert_eq!(parsed.entries_parsed, 1);
         assert_eq!(parsed.endpoints.len(), 1);
         assert_eq!(parsed.endpoints[0].path_template, "/v1/users/{id}");
-        assert!(parsed.endpoints[0].auth_schemes.contains(&"bearer".to_string()));
+        assert!(parsed.endpoints[0]
+            .auth_schemes
+            .contains(&"bearer".to_string()));
         let dump = serde_json::to_string(&parsed.endpoints).unwrap()
             + &serde_json::to_string(&parsed.findings).unwrap();
         assert!(!dump.contains(fake_jwt));

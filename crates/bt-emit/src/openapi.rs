@@ -66,10 +66,14 @@ pub fn emit_openapi_3_1(report: &ScanReport) -> Value {
 
         let mut responses = Map::new();
         if ep.status_codes.is_empty() {
-            responses.insert("200".to_string(), json!({"description": "Observed or inferred response"}));
+            responses.insert(
+                "200".to_string(),
+                json!({"description": "Observed or inferred response"}),
+            );
         } else {
             for code in &ep.status_codes {
-                let mut resp = json!({"description": format!("Observed HTTP {code} in passive HAR")});
+                let mut resp =
+                    json!({"description": format!("Observed HTTP {code} in passive HAR")});
                 if !ep.response_keys.is_empty() && (*code >= 200 && *code < 300) {
                     let mut props = Map::new();
                     for k in &ep.response_keys {
@@ -119,7 +123,11 @@ pub fn emit_openapi_3_1(report: &ScanReport) -> Value {
         paths.entry(path_key).or_default().insert(method_key, op);
     }
 
-    let servers: Vec<Value> = hosts.into_iter().take(10).map(|u| json!({"url": u})).collect();
+    let servers: Vec<Value> = hosts
+        .into_iter()
+        .take(10)
+        .map(|u| json!({"url": u}))
+        .collect();
     let mut doc = json!({
         "openapi": "3.1.0",
         "info": {

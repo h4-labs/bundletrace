@@ -120,7 +120,8 @@ fn walk_asar_node(
     out: &mut AsarReadResult,
 ) {
     if depth > limits.max_depth {
-        out.warnings.push("ASAR directory depth limit reached".to_string());
+        out.warnings
+            .push("ASAR directory depth limit reached".to_string());
         out.truncated = true;
         return;
     }
@@ -137,7 +138,8 @@ fn walk_asar_node(
         *visited += 1;
         if !is_safe_rel_path(name) {
             out.skipped += 1;
-            out.warnings.push(format!("skipped unsafe ASAR entry name: {name}"));
+            out.warnings
+                .push(format!("skipped unsafe ASAR entry name: {name}"));
             continue;
         }
         let rel = if prefix.is_empty() {
@@ -150,7 +152,17 @@ fn walk_asar_node(
             continue;
         }
         if meta.get("files").is_some() {
-            walk_asar_node(meta, &rel, depth + 1, raw, data_base, limits, visited, total_bytes, out);
+            walk_asar_node(
+                meta,
+                &rel,
+                depth + 1,
+                raw,
+                data_base,
+                limits,
+                visited,
+                total_bytes,
+                out,
+            );
             continue;
         }
         if meta.get("unpacked").and_then(Value::as_bool) == Some(true) {
@@ -202,7 +214,8 @@ fn walk_asar_node(
         }
         if (*total_bytes).saturating_add(size_u64) > limits.max_total_bytes {
             out.truncated = true;
-            out.warnings.push("ASAR max_total_bytes reached".to_string());
+            out.warnings
+                .push("ASAR max_total_bytes reached".to_string());
             return;
         }
         if out.entries.len() >= limits.max_files {

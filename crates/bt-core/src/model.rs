@@ -88,7 +88,9 @@ impl FromStr for Severity {
             "medium" | "med" => Ok(Severity::Medium),
             "high" => Ok(Severity::High),
             "critical" | "crit" => Ok(Severity::Critical),
-            other => Err(format!("invalid severity '{other}' (expected info|low|medium|high|critical)")),
+            other => Err(format!(
+                "invalid severity '{other}' (expected info|low|medium|high|critical)"
+            )),
         }
     }
 }

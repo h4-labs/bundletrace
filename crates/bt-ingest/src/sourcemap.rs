@@ -11,7 +11,11 @@ pub struct SourceMapInfo {
 }
 
 /// Extract package names and optional original sourcesContent from a JS sourcemap (.map).
-pub fn parse_sourcemap(bytes: &[u8], file_label: &str, limits: &ScanLimits) -> Option<SourceMapInfo> {
+pub fn parse_sourcemap(
+    bytes: &[u8],
+    file_label: &str,
+    limits: &ScanLimits,
+) -> Option<SourceMapInfo> {
     if bytes.len() > limits.max_sourcemap_bytes {
         return None;
     }

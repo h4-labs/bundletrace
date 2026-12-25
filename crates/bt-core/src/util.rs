@@ -28,7 +28,8 @@ pub fn normalize_route_path(raw: &str) -> String {
     static PARAM_RE: OnceLock<Regex> = OnceLock::new();
 
     let uuid_re = UUID_RE.get_or_init(|| {
-        Regex::new(r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").expect("re")
+        Regex::new(r"(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+            .expect("re")
     });
     let hex_re = HEX_RE.get_or_init(|| Regex::new(r"(?i)^[0-9a-f]{24,64}$").expect("re"));
     let num_re = NUM_RE.get_or_init(|| Regex::new(r"^\d+$").expect("re"));
@@ -43,9 +44,9 @@ pub fn normalize_route_path(raw: &str) -> String {
         if seg.contains("${") {
             let replaced = tmpl_re.replace_all(seg, "{param}");
             segs.push(replaced.into_owned());
-        } else if seg.starts_with('{') && seg.ends_with('}') && seg.len() > 2 {
-            segs.push("{param}".to_string());
-        } else if param_re.is_match(seg) {
+        } else if (seg.starts_with('{') && seg.ends_with('}') && seg.len() > 2)
+            || param_re.is_match(seg)
+        {
             segs.push("{param}".to_string());
         } else if uuid_re.is_match(seg) {
             segs.push("{uuid}".to_string());
@@ -82,7 +83,13 @@ pub fn is_valid_service_host(host: &str) -> bool {
     if h.is_empty() || h.len() > 253 {
         return false;
     }
-    if h.contains('$') || h.contains('{') || h.contains('}') || h.contains('%') || h.contains('*') || h.contains("..") {
+    if h.contains('$')
+        || h.contains('{')
+        || h.contains('}')
+        || h.contains('%')
+        || h.contains('*')
+        || h.contains("..")
+    {
         return false;
     }
     let unbracketed = h.trim_start_matches('[').trim_end_matches(']');
@@ -100,12 +107,17 @@ pub fn is_valid_service_host(host: &str) -> bool {
         if label.is_empty()
             || label.starts_with('-')
             || label.ends_with('-')
-            || !label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            || !label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         {
             return false;
         }
     }
-    labels.last().map(|tld| tld.len() >= 2 && tld.bytes().all(|b| b.is_ascii_alphabetic())).unwrap_or(false)
+    labels
+        .last()
+        .map(|tld| tld.len() >= 2 && tld.bytes().all(|b| b.is_ascii_alphabetic()))
+        .unwrap_or(false)
 }
 
 /// Classify an external host into a coarse SaaS-BOM category.
@@ -185,13 +197,24 @@ mod tests {
 
     #[test]
     fn normalizes_paths_across_formats() {
-        assert_eq!(normalize_route_path("/api/users/42?token=abc"), "/api/users/{id}");
         assert_eq!(
-            normalize_route_path("https://example.com/v1/items/550e8400-e29b-41d4-a716-446655440000"),
+            normalize_route_path("/api/users/42?token=abc"),
+            "/api/users/{id}"
+        );
+        assert_eq!(
+            normalize_route_path(
+                "https://example.com/v1/items/550e8400-e29b-41d4-a716-446655440000"
+            ),
             "/v1/items/{uuid}"
         );
-        assert_eq!(normalize_route_path("/api/users/${id}/roles"), "/api/users/{param}/roles");
-        assert_eq!(normalize_route_path("/api/users/:userId/roles"), "/api/users/{param}/roles");
+        assert_eq!(
+            normalize_route_path("/api/users/${id}/roles"),
+            "/api/users/{param}/roles"
+        );
+        assert_eq!(
+            normalize_route_path("/api/users/:userId/roles"),
+            "/api/users/{param}/roles"
+        );
     }
 
     #[test]

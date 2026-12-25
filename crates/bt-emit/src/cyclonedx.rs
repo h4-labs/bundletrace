@@ -31,7 +31,12 @@ pub fn emit_cyclonedx_1_7(report: &ScanReport, tlp: &str) -> Value {
     let mut seen_comp = BTreeSet::new();
 
     for c in &report.components {
-        let key = format!("{}|{}|{}", c.name, c.version.as_deref().unwrap_or(""), c.source);
+        let key = format!(
+            "{}|{}|{}",
+            c.name,
+            c.version.as_deref().unwrap_or(""),
+            c.source
+        );
         if !seen_comp.insert(key) {
             continue;
         }

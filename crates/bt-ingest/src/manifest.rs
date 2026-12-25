@@ -34,9 +34,18 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
     let mut out = ManifestParseOutput::default();
 
     let pkg_name = obj.get("name").and_then(Value::as_str).map(str::to_string);
-    let pkg_ver = obj.get("version").and_then(Value::as_str).map(str::to_string);
-    let pkg_lic = obj.get("license").and_then(Value::as_str).map(str::to_string);
-    let publisher = obj.get("publisher").and_then(Value::as_str).map(str::to_string);
+    let pkg_ver = obj
+        .get("version")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let pkg_lic = obj
+        .get("license")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let publisher = obj
+        .get("publisher")
+        .and_then(Value::as_str)
+        .map(str::to_string);
 
     if let Some(name) = &pkg_name {
         out.components.push(ComponentRecord {
@@ -59,7 +68,10 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
                         && !s.starts_with("http")
                         && !s.starts_with("file:")
                         && !s.starts_with("workspace:")
-                        && s.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false)
+                        && s.chars()
+                            .next()
+                            .map(|c| c.is_ascii_digit())
+                            .unwrap_or(false)
                 });
                 out.components.push(ComponentRecord {
                     name: k.clone(),
@@ -79,17 +91,15 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
         for hook in ["preinstall", "install", "postinstall", "prepare"] {
             if let Some(cmd) = scripts.get(hook).and_then(Value::as_str) {
                 if !cmd.trim().is_empty() {
-                    out.lifecycle_scripts.push((hook.to_string(), cmd.to_string()));
+                    out.lifecycle_scripts
+                        .push((hook.to_string(), cmd.to_string()));
                 }
             }
         }
     }
 
     // Detect VS Code extension package.json traits.
-    let has_engines_vscode = obj
-        .get("engines")
-        .and_then(|e| e.get("vscode"))
-        .is_some();
+    let has_engines_vscode = obj.get("engines").and_then(|e| e.get("vscode")).is_some();
     let activation_events: Vec<String> = obj
         .get("activationEvents")
         .and_then(Value::as_array)
@@ -139,8 +149,14 @@ pub fn parse_package_lock_json(bytes: &[u8], file_label: &str) -> Vec<ComponentR
             if name_part.is_empty() || name_part == path_key {
                 continue;
             }
-            let ver = meta.get("version").and_then(Value::as_str).map(str::to_string);
-            let lic = meta.get("license").and_then(Value::as_str).map(str::to_string);
+            let ver = meta
+                .get("version")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let lic = meta
+                .get("license")
+                .and_then(Value::as_str)
+                .map(str::to_string);
             out.push(ComponentRecord {
                 purl: Some(npm_purl(name_part, ver.as_deref())),
                 name: name_part.to_string(),
@@ -166,12 +182,22 @@ pub fn parse_browser_manifest(bytes: &[u8], _file_label: &str) -> Option<Manifes
     let permissions: Vec<String> = obj
         .get("permissions")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let host_permissions: Vec<String> = obj
         .get("host_permissions")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let content_script_matches: Vec<String> = obj
         .get("content_scripts")
@@ -214,8 +240,14 @@ pub fn parse_browser_manifest(bytes: &[u8], _file_label: &str) -> Option<Manifes
         extension: Some(ExtensionMetadata {
             id: obj.get("name").and_then(Value::as_str).map(str::to_string),
             name: obj.get("name").and_then(Value::as_str).map(str::to_string),
-            version: obj.get("version").and_then(Value::as_str).map(str::to_string),
-            publisher: obj.get("author").and_then(Value::as_str).map(str::to_string),
+            version: obj
+                .get("version")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            publisher: obj
+                .get("author")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             manifest_version: Some(mv),
             permissions,
             host_permissions,
@@ -237,7 +269,10 @@ fn inspect_csp(csp: &str, issues: &mut Vec<String>) {
     if lower.contains("'unsafe-inline'") {
         issues.push("CSP permits 'unsafe-inline'".to_string());
     }
-    if lower.contains("http://") && !lower.contains("http://localhost") && !lower.contains("http://127.0.0.1") {
+    if lower.contains("http://")
+        && !lower.contains("http://localhost")
+        && !lower.contains("http://127.0.0.1")
+    {
         issues.push("CSP permits non-localhost http:// source".to_string());
     }
     if lower.contains("script-src *") || lower.contains("default-src *") {

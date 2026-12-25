@@ -27,7 +27,8 @@ mod tests {
             generated_at: "2026-12-25T20:00:00Z".into(),
             target: "sample-app".into(),
             artifact_kind: ArtifactKind::WebBundle,
-            target_digest_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
+            target_digest_sha256:
+                "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
             components: vec![ComponentRecord {
                 name: "react".into(),
                 version: Some("19.1.0".into()),
@@ -111,8 +112,12 @@ mod tests {
         assert_eq!(doc["metadata"]["distributionConstraints"]["tlp"], "AMBER");
         assert_eq!(doc["services"].as_array().unwrap().len(), 1);
         let comps = doc["components"].as_array().unwrap();
-        assert!(comps.iter().any(|c| c["type"] == "library" && c["name"] == "react"));
-        assert!(comps.iter().any(|c| c["type"] == "cryptographic-asset" && c["name"] == "MD5"));
+        assert!(comps
+            .iter()
+            .any(|c| c["type"] == "library" && c["name"] == "react"));
+        assert!(comps
+            .iter()
+            .any(|c| c["type"] == "cryptographic-asset" && c["name"] == "MD5"));
     }
 
     #[test]

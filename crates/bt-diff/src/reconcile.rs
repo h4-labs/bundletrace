@@ -1,5 +1,5 @@
 use bt_core::redact::sha256_hex;
-use bt_core::{EndpointRecord, Finding, RouteSource, ScanReport, Severity, Confidence};
+use bt_core::{Confidence, EndpointRecord, Finding, RouteSource, ScanReport, Severity};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -149,7 +149,9 @@ pub fn reconcile_surfaces(
         if ep.seen_in_har && has_openapi && !ep.seen_in_openapi {
             shadow_apis.push(ep.clone());
             let loc = ep.locations.first();
-            let fp = sha256_hex(format!("BT-API-SHADOW-001|{}|{}", ep.method, ep.path_template).as_bytes());
+            let fp = sha256_hex(
+                format!("BT-API-SHADOW-001|{}|{}", ep.method, ep.path_template).as_bytes(),
+            );
             findings.push(Finding {
                 id: format!("BT-API-SHADOW-001-{}", &fp[..8]),
                 rule_id: "BT-API-SHADOW-001".to_string(),
@@ -175,7 +177,9 @@ pub fn reconcile_surfaces(
             if has_openapi || has_har {
                 ghost_routes.push(ep.clone());
                 let loc = ep.locations.first();
-                let fp = sha256_hex(format!("BT-API-GHOST-001|{}|{}", ep.method, ep.path_template).as_bytes());
+                let fp = sha256_hex(
+                    format!("BT-API-GHOST-001|{}|{}", ep.method, ep.path_template).as_bytes(),
+                );
                 findings.push(Finding {
                     id: format!("BT-API-GHOST-001-{}", &fp[..8]),
                     rule_id: "BT-API-GHOST-001".to_string(),

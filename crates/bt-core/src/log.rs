@@ -78,7 +78,8 @@ impl Logger {
                 }
             }
             LogFormat::Text => {
-                let mut line = format!("[{ts}] {:<5} {event}: {msg}", level.as_str().to_uppercase());
+                let mut line =
+                    format!("[{ts}] {:<5} {event}: {msg}", level.as_str().to_uppercase());
                 if !fields.is_empty() {
                     for (k, v) in fields {
                         let rendered = match v {

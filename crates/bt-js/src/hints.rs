@@ -17,7 +17,9 @@ pub fn extract_banner_components(source: &str, file: &str) -> Vec<ComponentRecor
         scan_limit -= 1;
     }
     for caps in re.captures_iter(&source[..scan_limit]).take(64) {
-        let name = caps[1].trim_end_matches(['.', ':', ',']).to_ascii_lowercase();
+        let name = caps[1]
+            .trim_end_matches(['.', ':', ','])
+            .to_ascii_lowercase();
         let ver = caps[2].to_string();
         if matches!(
             name.as_str(),
@@ -114,7 +116,11 @@ pub fn classify_crypto_algo(raw: &str) -> Option<CryptoClass> {
         s if s.starts_with("aes-128-cbc") || s.starts_with("aes-256-cbc") => Some(CryptoClass {
             algorithm: s.to_ascii_uppercase(),
             primitive: "block-cipher",
-            key_length: if s.contains("256") { Some(256) } else { Some(128) },
+            key_length: if s.contains("256") {
+                Some(256)
+            } else {
+                Some(128)
+            },
             is_weak: false,
             pqc_status: if s.contains("256") { "safe" } else { "weak" },
             note: "Unauthenticated CBC mode; pair with HMAC or migrate to AES-GCM.",
@@ -141,7 +147,11 @@ pub fn classify_crypto_algo(raw: &str) -> Option<CryptoClass> {
             pqc_status: "vulnerable",
             note: "Quantum-vulnerable asymmetric primitive (track for PQC migration).",
         }),
-        s if s.contains("ecdsa") || s.contains("ed25519") || s.contains("x25519") || s.contains("ecdh") => {
+        s if s.contains("ecdsa")
+            || s.contains("ed25519")
+            || s.contains("x25519")
+            || s.contains("ecdh") =>
+        {
             Some(CryptoClass {
                 algorithm: s.to_ascii_uppercase(),
                 primitive: "signature",
@@ -206,15 +216,18 @@ pub fn scan_html_content(html: &str) -> HtmlExtract {
     static SCRIPT_RE: OnceLock<Regex> = OnceLock::new();
     static SRC_RE: OnceLock<Regex> = OnceLock::new();
     static WEBMCP_FORM_RE: OnceLock<Regex> = OnceLock::new();
+    static WEBMCP_DESC_RE: OnceLock<Regex> = OnceLock::new();
     static CSP_META_RE: OnceLock<Regex> = OnceLock::new();
 
-    let script_re = SCRIPT_RE
-        .get_or_init(|| Regex::new(r"(?is)<script\b([^>]*)>(.*?)</script>").expect("re"));
-    let src_re =
-        SRC_RE.get_or_init(|| Regex::new(r#"(?i)\bsrc\s*=\s*["'](https?://[^"']+)["']"#).expect("re"));
+    let script_re =
+        SCRIPT_RE.get_or_init(|| Regex::new(r"(?is)<script\b([^>]*)>(.*?)</script>").expect("re"));
+    let src_re = SRC_RE
+        .get_or_init(|| Regex::new(r#"(?i)\bsrc\s*=\s*["'](https?://[^"']+)["']"#).expect("re"));
     let webmcp_re = WEBMCP_FORM_RE.get_or_init(|| {
         Regex::new(r#"(?is)<form\b[^>]*\btoolname\s*=\s*["']([^"']+)["'][^>]*>"#).expect("re")
     });
+    let desc_re = WEBMCP_DESC_RE
+        .get_or_init(|| Regex::new(r#"(?i)\btooldescription\s*=\s*["']([^"']+)["']"#).expect("re"));
     let csp_re = CSP_META_RE.get_or_init(|| {
         Regex::new(r#"(?is)<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy["'][^>]*content\s*=\s*["']([^"']+)["']"#)
             .expect("re")
@@ -236,9 +249,8 @@ pub fn scan_html_content(html: &str) -> HtmlExtract {
         let m = caps.get(0).unwrap();
         let tag = m.as_str();
         let name = caps[1].to_string();
-        let desc = Regex::new(r#"(?i)\btooldescription\s*=\s*["']([^"']+)["']"#)
-            .ok()
-            .and_then(|r| r.captures(tag))
+        let desc = desc_re
+            .captures(tag)
             .map(|c| c[1].to_string())
             .unwrap_or_default();
         out.declarative_webmcp.push((m.start(), name, desc));

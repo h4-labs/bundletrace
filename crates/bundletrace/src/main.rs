@@ -11,7 +11,9 @@ use bt_emit::{
     emit_openapi_3_1, emit_sarif_2_1,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
-use bt_ingest::{build_synthetic_asar, finalize_entries, ingest_path, IngestFileKind, IngestedBundle};
+use bt_ingest::{
+    build_synthetic_asar, finalize_entries, ingest_path, IngestFileKind, IngestedBundle,
+};
 use bt_js::{analyze_js_source, inspect_webmcp_description, scan_html_content};
 use chrono::Utc;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -168,6 +170,7 @@ fn write_output(out: Option<&Path>, content: &str) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_ext_finding(
     rule_id: &str,
     title: &str,
@@ -235,7 +238,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                 mfile,
                 "activationEvents: [\"*\"]".into(),
                 "Extension executes immediately for every workspace session.".into(),
-                "Scope activationEvents to specific languages, views, or commands.".into(),
+                "Scope activationEvents to specific languages, views, or commands.",
             ));
         } else if ext.has_startup_activation {
             findings.push(make_ext_finding(
@@ -247,7 +250,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                 mfile,
                 "activationEvents: [\"onStartupFinished\"]".into(),
                 "Extension runs automatically after editor startup.".into(),
-                "Confirm startup execution is strictly required.".into(),
+                "Confirm startup execution is strictly required.",
             ));
         }
         for hp in &ext.host_permissions {
@@ -261,7 +264,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                     mfile,
                     format!("host_permissions: {hp}"),
                     "Extension can read/modify data across all visited origins.".into(),
-                    "Restrict host_permissions to required domains or optional_host_permissions.".into(),
+                    "Restrict host_permissions to required domains or optional_host_permissions.",
                 ));
             }
         }
@@ -275,7 +278,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                 mfile,
                 issue.clone(),
                 format!("Extension CSP weakens script isolation: {issue}."),
-                "Remove 'unsafe-eval', 'unsafe-inline', and plaintext/wildcard script sources.".into(),
+                "Remove 'unsafe-eval', 'unsafe-inline', and plaintext/wildcard script sources.",
             ));
         }
     }
@@ -297,7 +300,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                 file,
                 format!("{hook}: {cmd}"),
                 format!("Lifecycle hook '{hook}' invokes a network/eval/shell loader pattern."),
-                "Audit install-time scripts and remove dynamic remote execution.".into(),
+                "Audit install-time scripts and remove dynamic remote execution.",
             ));
         }
     }
@@ -314,7 +317,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                 f,
                 "sourcesContent present".into(),
                 "Embedded sourcemap discloses original unminified source code.".into(),
-                "Upload sourcemaps privately to error tracking and omit them from shipped bundles.".into(),
+                "Upload sourcemaps privately to error tracking and omit them from shipped bundles.",
             ));
         }
     }
@@ -357,12 +360,15 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                             &f.path,
                             format!("form toolname={name} indicators={}", indicators.join(",")),
                             "Declarative WebMCP tooldescription contains prompt-injection or hidden Unicode indicators.".into(),
-                            "Review and sanitize WebMCP form descriptions.".into(),
+                            "Review and sanitize WebMCP form descriptions.",
                         ));
                     }
                     webmcp_tools.push(WebMcpTool {
                         name,
-                        description_preview: bt_core::redact::truncate_safe(&scrub_text(&desc), 140),
+                        description_preview: bt_core::redact::truncate_safe(
+                            &scrub_text(&desc),
+                            140,
+                        ),
                         api_flavor: "declarative-form".to_string(),
                         input_schema_keys: vec![],
                         has_read_only_hint: false,
@@ -385,7 +391,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
                         &f.path,
                         issue.clone(),
                         issue,
-                        "Tighten CSP directives and remove unsafe-eval/unsafe-inline.".into(),
+                        "Tighten CSP directives and remove unsafe-eval/unsafe-inline.",
                     ));
                 }
             }
@@ -493,9 +499,13 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
 fn render_report(report: &ScanReport, format: OutputFormat, tlp: &str) -> Result<String> {
     match format {
         OutputFormat::Json => Ok(serde_json::to_string_pretty(report)?),
-        OutputFormat::Cyclonedx => Ok(serde_json::to_string_pretty(&emit_cyclonedx_1_7(report, tlp))?),
+        OutputFormat::Cyclonedx => Ok(serde_json::to_string_pretty(&emit_cyclonedx_1_7(
+            report, tlp,
+        ))?),
         OutputFormat::Openapi => Ok(serde_json::to_string_pretty(&emit_openapi_3_1(report))?),
-        OutputFormat::Contract => Ok(serde_json::to_string_pretty(&emit_cli_mcp_contract(report))?),
+        OutputFormat::Contract => Ok(serde_json::to_string_pretty(&emit_cli_mcp_contract(
+            report,
+        ))?),
         OutputFormat::Sarif => Ok(serde_json::to_string_pretty(&emit_sarif_2_1(report))?),
         OutputFormat::Markdown => Ok(emit_markdown(report)),
         OutputFormat::Html => Ok(emit_html(report)),
@@ -510,14 +520,16 @@ fn merge_har_services(report: &mut ScanReport, har_eps: &[bt_core::EndpointRecor
         .collect();
     for ep in har_eps {
         if let (Some(h), Some(sc)) = (&ep.host, &ep.scheme) {
-            let e = map.entry((h.clone(), sc.clone())).or_insert_with(|| ExternalService {
-                host: h.clone(),
-                scheme: sc.clone(),
-                category: classify_service_host(h).to_string(),
-                endpoint_count: 0,
-                sample_paths: Vec::new(),
-                sources: Vec::new(),
-            });
+            let e = map
+                .entry((h.clone(), sc.clone()))
+                .or_insert_with(|| ExternalService {
+                    host: h.clone(),
+                    scheme: sc.clone(),
+                    category: classify_service_host(h).to_string(),
+                    endpoint_count: 0,
+                    sample_paths: Vec::new(),
+                    sources: Vec::new(),
+                });
             e.endpoint_count += 1;
             if e.sample_paths.len() < 10 && !e.sample_paths.contains(&ep.path_template) {
                 e.sample_paths.push(ep.path_template.clone());
@@ -577,7 +589,10 @@ document.modelContext.registerTool({
 });
 "#;
     let asar = build_synthetic_asar(&[
-        ("package.json", br#"{"name":"synthetic-demo","version":"0.1.0","dependencies":{"electron":"45.0.0"}}"#),
+        (
+            "package.json",
+            br#"{"name":"synthetic-demo","version":"0.1.0","dependencies":{"electron":"45.0.0"}}"#,
+        ),
         ("dist/main.js", main_js),
     ]);
     let limits = ScanLimits::default();
@@ -616,7 +631,10 @@ document.modelContext.registerTool({
             .then_with(|| a.line.cmp(&b.line))
     });
 
-    println!("bundletrace {} — offline synthetic demo (zero network, zero LLM)\n", env!("CARGO_PKG_VERSION"));
+    println!(
+        "bundletrace {} — offline synthetic demo (zero network, zero LLM)\n",
+        env!("CARGO_PKG_VERSION")
+    );
     println!("TARGET        : {} ({})", rep.target, rep.artifact_kind);
     println!(
         "INVENTORY     : {} components · {} endpoints · {} IPC · {} WebMCP · {} Server Actions · {} crypto",
@@ -631,7 +649,10 @@ document.modelContext.registerTool({
         "RECONCILIATION: {} matched · {} shadow APIs · {} ghost routes\n",
         rec.summary.matched_all, rec.summary.shadow_apis_count, rec.summary.ghost_routes_count
     );
-    println!("{:<9} {:<20} {:<12} {}", "SEVERITY", "RULE", "CONFIDENCE", "TITLE");
+    println!(
+        "{:<9} {:<20} {:<12} TITLE",
+        "SEVERITY", "RULE", "CONFIDENCE"
+    );
     println!("{}", "-".repeat(78));
     for f in &rep.findings {
         println!(
@@ -651,7 +672,10 @@ fn run() -> Result<ExitCode> {
 
     match cli.command {
         Commands::Version => {
-            println!("bundletrace {} (engine=oxc-0.164.0)", env!("CARGO_PKG_VERSION"));
+            println!(
+                "bundletrace {} (engine=oxc-0.164.0)",
+                env!("CARGO_PKG_VERSION")
+            );
             Ok(ExitCode::SUCCESS)
         }
         Commands::Demo => {
@@ -676,7 +700,11 @@ fn run() -> Result<ExitCode> {
             if let Some(m) = max_files {
                 limits.max_files = m;
             }
-            logger.info("scan_start", "ingesting artifact", &[("target", json!(target.display().to_string()))]);
+            logger.info(
+                "scan_start",
+                "ingesting artifact",
+                &[("target", json!(target.display().to_string()))],
+            );
             let bundle = ingest_path(&target, &limits)?;
             let mut report = analyze_ingested(bundle, &limits, &logger);
 

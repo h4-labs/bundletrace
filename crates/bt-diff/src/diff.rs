@@ -129,16 +129,32 @@ pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
         }
     }
 
-    let b_svc: BTreeSet<String> = before.external_services.iter().map(|s| s.host.clone()).collect();
-    let a_svc: BTreeSet<String> = after.external_services.iter().map(|s| s.host.clone()).collect();
+    let b_svc: BTreeSet<String> = before
+        .external_services
+        .iter()
+        .map(|s| s.host.clone())
+        .collect();
+    let a_svc: BTreeSet<String> = after
+        .external_services
+        .iter()
+        .map(|s| s.host.clone())
+        .collect();
     let services_added: Vec<String> = a_svc.difference(&b_svc).cloned().collect();
     let services_removed: Vec<String> = b_svc.difference(&a_svc).cloned().collect();
 
     let ipc_id = |ch: &bt_core::IpcChannel| format!("{:?}:{}", ch.direction, ch.channel);
     let b_ipc: BTreeMap<String, _> = before.ipc_channels.iter().map(|c| (ipc_id(c), c)).collect();
     let a_ipc: BTreeMap<String, _> = after.ipc_channels.iter().map(|c| (ipc_id(c), c)).collect();
-    let ipc_added: Vec<String> = a_ipc.keys().filter(|k| !b_ipc.contains_key(*k)).cloned().collect();
-    let ipc_removed: Vec<String> = b_ipc.keys().filter(|k| !a_ipc.contains_key(*k)).cloned().collect();
+    let ipc_added: Vec<String> = a_ipc
+        .keys()
+        .filter(|k| !b_ipc.contains_key(*k))
+        .cloned()
+        .collect();
+    let ipc_removed: Vec<String> = b_ipc
+        .keys()
+        .filter(|k| !a_ipc.contains_key(*k))
+        .cloned()
+        .collect();
     let mut ipc_regressions = Vec::new();
     for (k, a) in &a_ipc {
         if let Some(b) = b_ipc.get(k) {
@@ -161,10 +177,16 @@ pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
         }
     }
 
-    let b_wm: BTreeMap<&str, &WebMcpTool> =
-        before.webmcp_tools.iter().map(|t| (t.name.as_str(), t)).collect();
-    let a_wm: BTreeMap<&str, &WebMcpTool> =
-        after.webmcp_tools.iter().map(|t| (t.name.as_str(), t)).collect();
+    let b_wm: BTreeMap<&str, &WebMcpTool> = before
+        .webmcp_tools
+        .iter()
+        .map(|t| (t.name.as_str(), t))
+        .collect();
+    let a_wm: BTreeMap<&str, &WebMcpTool> = after
+        .webmcp_tools
+        .iter()
+        .map(|t| (t.name.as_str(), t))
+        .collect();
     let webmcp_added: Vec<String> = a_wm
         .keys()
         .filter(|k| !b_wm.contains_key(*k))
@@ -269,8 +291,16 @@ pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
         .unwrap_or_default();
     let permissions_added: Vec<String> = a_perms.difference(&b_perms).cloned().collect();
 
-    let b_fp: BTreeSet<&str> = before.findings.iter().map(|f| f.fingerprint.as_str()).collect();
-    let a_fp: BTreeSet<&str> = after.findings.iter().map(|f| f.fingerprint.as_str()).collect();
+    let b_fp: BTreeSet<&str> = before
+        .findings
+        .iter()
+        .map(|f| f.fingerprint.as_str())
+        .collect();
+    let a_fp: BTreeSet<&str> = after
+        .findings
+        .iter()
+        .map(|f| f.fingerprint.as_str())
+        .collect();
     let findings_new: Vec<Finding> = after
         .findings
         .iter()

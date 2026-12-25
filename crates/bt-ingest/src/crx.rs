@@ -28,10 +28,8 @@ pub fn strip_crx_header(bytes: &[u8]) -> Result<&[u8], ArchiveError> {
             if bytes.len() < 16 {
                 return Err(ArchiveError::InvalidCrx("truncated CRX2 header"));
             }
-            let pk_len =
-                u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
-            let sig_len =
-                u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+            let pk_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+            let sig_len = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
             let start = 16usize
                 .checked_add(pk_len)
                 .and_then(|v| v.checked_add(sig_len))
@@ -42,8 +40,7 @@ pub fn strip_crx_header(bytes: &[u8]) -> Result<&[u8], ArchiveError> {
             Ok(&bytes[start..])
         }
         3 => {
-            let hdr_len =
-                u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
+            let hdr_len = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
             let start = 12usize
                 .checked_add(hdr_len)
                 .ok_or(ArchiveError::InvalidCrx("CRX3 offset overflow"))?;
@@ -133,12 +130,16 @@ pub fn read_zip_or_crx_bytes(
         }
         if buf.len() as u64 > limits.max_file_bytes as u64 {
             out.skipped += 1;
-            out.warnings
-                .push(format!("entry exceeded max_file_bytes while inflating: {rel}"));
+            out.warnings.push(format!(
+                "entry exceeded max_file_bytes while inflating: {rel}"
+            ));
             continue;
         }
         total_bytes = total_bytes.saturating_add(buf.len() as u64);
-        out.entries.push(AsarEntry { path: rel, bytes: buf });
+        out.entries.push(AsarEntry {
+            path: rel,
+            bytes: buf,
+        });
     }
     Ok(out)
 }
@@ -155,10 +156,13 @@ mod tests {
         let mut zip_buf = Vec::new();
         {
             let mut w = zip::ZipWriter::new(Cursor::new(&mut zip_buf));
-            w.start_file("manifest.json", SimpleFileOptions::default()).unwrap();
-            w.write_all(br#"{"manifest_version":3,"name":"demo"}"#).unwrap();
+            w.start_file("manifest.json", SimpleFileOptions::default())
+                .unwrap();
+            w.write_all(br#"{"manifest_version":3,"name":"demo"}"#)
+                .unwrap();
             w.start_file("bg.js", SimpleFileOptions::default()).unwrap();
-            w.write_all(b"fetch('https://api.example.com/v1/ping')").unwrap();
+            w.write_all(b"fetch('https://api.example.com/v1/ping')")
+                .unwrap();
             w.finish().unwrap();
         }
         let mut crx = Vec::new();

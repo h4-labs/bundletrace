@@ -45,7 +45,9 @@ pub fn emit_markdown(report: &ScanReport) -> String {
     }
 
     if !report.endpoints.is_empty() {
-        out.push_str("## Endpoints\n\n| Method | Path | Host | Sources | Auth |\n|---|---|---|---|---|\n");
+        out.push_str(
+            "## Endpoints\n\n| Method | Path | Host | Sources | Auth |\n|---|---|---|---|---|\n",
+        );
         for ep in report.endpoints.iter().take(100) {
             out.push_str(&format!(
                 "| `{}` | `{}` | `{}` | `{:?}` | `{}` |\n",
@@ -53,7 +55,11 @@ pub fn emit_markdown(report: &ScanReport) -> String {
                 ep.path_template,
                 ep.host.as_deref().unwrap_or("-"),
                 ep.sources,
-                if ep.auth_schemes.is_empty() { "-".into() } else { ep.auth_schemes.join(",") }
+                if ep.auth_schemes.is_empty() {
+                    "-".into()
+                } else {
+                    ep.auth_schemes.join(",")
+                }
             ));
         }
         out.push('\n');
