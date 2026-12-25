@@ -1,0 +1,91 @@
+name: "bundletrace"
+description: "Offline deterministic analyzer for JS bundles, Electron ASAR, VSIX/CRX extensions, and passive HAR captures"
+author: "h4-labs"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  target:
+    description: "Path to bundle directory, JS file, .asar, .vsix, .crx, or .zip"
+    required: true
+  har:
+    description: "Optional passive HAR file path"
+    required: false
+    default: ""
+  openapi:
+    description: "Optional OpenAPI 3.0/3.1 JSON/YAML spec path"
+    required: false
+    default: ""
+  format:
+    description: "Output format (json, cyclonedx, openapi, contract, sarif, markdown, html)"
+    required: false
+    default: "sarif"
+  output:
+    description: "Output file path"
+    required: false
+    default: "bundletrace-report.sarif"
+  tlp:
+    description: "CycloneDX 1.7 TLP level (CLEAR, GREEN, AMBER, AMBER+STRICT, RED)"
+    required: false
+    default: "CLEAR"
+  fail-on:
+    description: "Fail step when finding severity >= threshold (critical, high, medium, low, info)"
+    required: false
+    default: ""
+  version:
+    description: "Release version tag (for example v0.1.0); set 'source' to build from local checkout"
+    required: false
+    default: "v0.1.0"
+
+outputs:
+  report-path:
+    description: "Path to generated report"
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run bundletrace
+      id: run
+      shell: bash
+      env:
+        BT_TARGET: ${{ inputs.target }}
+        BT_HAR: ${{ inputs.har }}
+        BT_OPENAPI: ${{ inputs.openapi }}
+        BT_FORMAT: ${{ inputs.format }}
+        BT_OUTPUT: ${{ inputs.output }}
+        BT_TLP: ${{ inputs.tlp }}
+        BT_FAIL_ON: ${{ inputs.fail-on }}
+        BT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        BIN="bundletrace"
+        if [ "$BT_VERSION" = "source" ]; then
+          cargo build --release --manifest-path "${GITHUB_ACTION_PATH}/Cargo.toml"
+          BIN="${GITHUB_ACTION_PATH}/target/release/bundletrace"
+        else
+          OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          ARCH="$(uname -m)"
+          case "${OS}-${ARCH}" in
+            linux-x86_64) TRIPLE="x86_64-unknown-linux-gnu" ;;
+            darwin-arm64) TRIPLE="aarch64-apple-darwin" ;;
+            darwin-x86_64) TRIPLE="x86_64-apple-darwin" ;;
+            *) echo "Unsupported platform ${OS}-${ARCH}" >&2; exit 2 ;;
+          esac
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          ASSET="bundletrace-${BT_VERSION}-${TRIPLE}.tar.gz"
+          BASE="https://github.com/h4-labs/bundletrace/releases/download/${BT_VERSION}"
+          curl -fsSL "${BASE}/${ASSET}" -o "${TMPDIR}/${ASSET}"
+          curl -fsSL "${BASE}/SHA256SUMS.txt" -o "${TMPDIR}/SHA256SUMS.txt"
+          (cd "$TMPDIR" && grep " ${ASSET}\$" SHA256SUMS.txt | sha256sum -c -)
+          tar -xzf "${TMPDIR}/${ASSET}" -C "$TMPDIR"
+          BIN="${TMPDIR}/bundletrace"
+        fi
+        ARGS=(scan "$BT_TARGET" --format "$BT_FORMAT" --out "$BT_OUTPUT" --tlp "$BT_TLP")
+        if [ -n "$BT_HAR" ]; then ARGS+=(--har "$BT_HAR"); fi
+        if [ -n "$BT_OPENAPI" ]; then ARGS+=(--openapi "$BT_OPENAPI"); fi
+        if [ -n "$BT_FAIL_ON" ]; then ARGS+=(--fail-on "$BT_FAIL_ON"); fi
+        echo "report-path=${BT_OUTPUT}" >> "$GITHUB_OUTPUT"
+        "$BIN" "${ARGS[@]}"
