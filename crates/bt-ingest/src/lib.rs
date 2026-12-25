@@ -1,0 +1,389 @@
+pub mod asar;
+pub mod crx;
+pub mod manifest;
+pub mod sourcemap;
+
+pub use asar::{build_synthetic_asar, read_asar_bytes, should_keep_file, AsarEntry, AsarError};
+pub use crx::{read_zip_or_crx_bytes, strip_crx_header, ArchiveError};
+pub use manifest::{parse_browser_manifest, parse_package_json, parse_package_lock_json};
+pub use sourcemap::{parse_sourcemap, SourceMapInfo};
+
+use bt_core::redact::sha256_hex;
+use bt_core::{ArtifactKind, ComponentRecord, ExtensionMetadata, ScanLimits};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::Path;
+use thiserror::Error;
+use walkdir::WalkDir;
+
+#[derive(Debug, Error)]
+pub enum IngestError {
+    #[error("path does not exist: {0}")]
+    NotFound(String),
+    #[error("IO error reading '{path}': {source}")]
+    Io {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("file exceeds limit ({limit} bytes): {path}")]
+    TooLarge { path: String, limit: u64 },
+    #[error(transparent)]
+    Asar(#[from] AsarError),
+    #[error(transparent)]
+    Archive(#[from] ArchiveError),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IngestFileKind {
+    Js,
+    SourceMap,
+    Json,
+    Html,
+}
+
+#[derive(Debug, Clone)]
+pub struct IngestedFile {
+    pub path: String,
+    pub kind: IngestFileKind,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug)]
+pub struct IngestedBundle {
+    pub target: String,
+    pub artifact_kind: ArtifactKind,
+    pub target_digest_sha256: String,
+    pub files: Vec<IngestedFile>,
+    pub components: Vec<ComponentRecord>,
+    pub extension: Option<ExtensionMetadata>,
+    pub lifecycle_scripts: Vec<(String, String, String)>,
+    pub warnings: Vec<String>,
+    pub files_skipped: usize,
+    pub bytes_scanned: u64,
+    pub truncated: bool,
+}
+
+pub fn classify_file_kind(path: &str) -> Option<IngestFileKind> {
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".map") {
+        Some(IngestFileKind::SourceMap)
+    } else if lower.ends_with(".js")
+        || lower.ends_with(".mjs")
+        || lower.ends_with(".cjs")
+        || lower.ends_with(".ts")
+        || lower.ends_with(".mts")
+        || lower.ends_with(".cts")
+        || lower.ends_with(".jsx")
+        || lower.ends_with(".tsx")
+    {
+        Some(IngestFileKind::Js)
+    } else if lower.ends_with(".json") {
+        Some(IngestFileKind::Json)
+    } else if lower.ends_with(".html") || lower.ends_with(".htm") {
+        Some(IngestFileKind::Html)
+    } else {
+        None
+    }
+}
+
+pub fn ingest_path(path: &Path, limits: &ScanLimits) -> Result<IngestedBundle, IngestError> {
+    if !path.exists() {
+        return Err(IngestError::NotFound(path.display().to_string()));
+    }
+    let label = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| path.display().to_string());
+
+    if path.is_file() {
+        let meta = fs::metadata(path).map_err(|e| IngestError::Io {
+            path: path.display().to_string(),
+            source: e,
+        })?;
+        if meta.len() > limits.max_total_bytes {
+            return Err(IngestError::TooLarge {
+                path: path.display().to_string(),
+                limit: limits.max_total_bytes,
+            });
+        }
+        let bytes = fs::read(path).map_err(|e| IngestError::Io {
+            path: path.display().to_string(),
+            source: e,
+        })?;
+        let digest = sha256_hex(&bytes);
+        let lower = label.to_ascii_lowercase();
+        if lower.ends_with(".asar") {
+            let res = read_asar_bytes(&bytes, limits)?;
+            return Ok(finalize_entries(
+                label,
+                ArtifactKind::ElectronAsar,
+                digest,
+                res.entries,
+                res.skipped,
+                res.truncated,
+                res.warnings,
+                limits,
+            ));
+        }
+        if lower.ends_with(".vsix") {
+            let res = read_zip_or_crx_bytes(&bytes, limits)?;
+            return Ok(finalize_entries(
+                label,
+                ArtifactKind::VsixExtension,
+                digest,
+                res.entries,
+                res.skipped,
+                res.truncated,
+                res.warnings,
+                limits,
+            ));
+        }
+        if lower.ends_with(".crx") {
+            let res = read_zip_or_crx_bytes(&bytes, limits)?;
+            return Ok(finalize_entries(
+                label,
+                ArtifactKind::CrxExtension,
+                digest,
+                res.entries,
+                res.skipped,
+                res.truncated,
+                res.warnings,
+                limits,
+            ));
+        }
+        if lower.ends_with(".zip") {
+            let res = read_zip_or_crx_bytes(&bytes, limits)?;
+            return Ok(finalize_entries(
+                label,
+                ArtifactKind::Mixed,
+                digest,
+                res.entries,
+                res.skipped,
+                res.truncated,
+                res.warnings,
+                limits,
+            ));
+        }
+        let entry = AsarEntry {
+            path: label.clone(),
+            bytes,
+        };
+        return Ok(finalize_entries(
+            label,
+            ArtifactKind::WebBundle,
+            digest,
+            vec![entry],
+            0,
+            false,
+            Vec::new(),
+            limits,
+        ));
+    }
+
+    // Directory walk: skip .git / node_modules, auto-detect nested app.asar.
+    let mut entries = Vec::new();
+    let mut warnings = Vec::new();
+    let mut skipped = 0usize;
+    let mut truncated = false;
+    let mut total_bytes = 0u64;
+    let mut hasher = Sha256::new();
+    let mut found_asar = false;
+
+    let walker = WalkDir::new(path)
+        .follow_links(false)
+        .max_depth(limits.max_depth)
+        .into_iter()
+        .filter_entry(|e| {
+            let name = e.file_name().to_string_lossy();
+            name != ".git" && name != "node_modules"
+        });
+
+    for dent in walker {
+        let Ok(entry) = dent else {
+            skipped += 1;
+            continue;
+        };
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let rel = entry
+            .path()
+            .strip_prefix(path)
+            .unwrap_or(entry.path())
+            .to_string_lossy()
+            .replace('\\', "/");
+        if rel.to_ascii_lowercase().ends_with("app.asar") && !found_asar {
+            if let Ok(asar_bytes) = fs::read(entry.path()) {
+                if asar_bytes.len() as u64 <= limits.max_total_bytes {
+                    if let Ok(res) = read_asar_bytes(&asar_bytes, limits) {
+                        found_asar = true;
+                        hasher.update(rel.as_bytes());
+                        hasher.update(&asar_bytes);
+                        skipped += res.skipped;
+                        truncated |= res.truncated;
+                        warnings.extend(res.warnings);
+                        for ae in res.entries {
+                            total_bytes = total_bytes.saturating_add(ae.bytes.len() as u64);
+                            entries.push(AsarEntry {
+                                path: format!("{rel}!/{}", ae.path),
+                                bytes: ae.bytes,
+                            });
+                        }
+                        continue;
+                    }
+                }
+            }
+        }
+        if !should_keep_file(&rel) {
+            skipped += 1;
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            skipped += 1;
+            continue;
+        };
+        if meta.len() > limits.max_file_bytes as u64 {
+            skipped += 1;
+            warnings.push(format!("skipped oversized file: {rel}"));
+            continue;
+        }
+        if total_bytes.saturating_add(meta.len()) > limits.max_total_bytes {
+            truncated = true;
+            warnings.push("directory max_total_bytes limit reached".to_string());
+            break;
+        }
+        if entries.len() >= limits.max_files {
+            truncated = true;
+            warnings.push("directory max_files limit reached".to_string());
+            break;
+        }
+        let Ok(bytes) = fs::read(entry.path()) else {
+            skipped += 1;
+            continue;
+        };
+        hasher.update(rel.as_bytes());
+        hasher.update(&bytes);
+        total_bytes = total_bytes.saturating_add(bytes.len() as u64);
+        entries.push(AsarEntry { path: rel, bytes });
+    }
+
+    let kind = if found_asar {
+        ArtifactKind::ElectronAsar
+    } else {
+        ArtifactKind::WebBundle
+    };
+    let digest = hex::encode(hasher.finalize());
+    Ok(finalize_entries(
+        label, kind, digest, entries, skipped, truncated, warnings, limits,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn finalize_entries(
+    target: String,
+    mut artifact_kind: ArtifactKind,
+    digest: String,
+    raw_entries: Vec<AsarEntry>,
+    files_skipped: usize,
+    truncated: bool,
+    mut warnings: Vec<String>,
+    limits: &ScanLimits,
+) -> IngestedBundle {
+    let mut files = Vec::new();
+    let mut components = Vec::new();
+    let mut extension: Option<ExtensionMetadata> = None;
+    let mut lifecycle_scripts = Vec::new();
+    let mut bytes_scanned = 0u64;
+
+    for e in raw_entries {
+        bytes_scanned = bytes_scanned.saturating_add(e.bytes.len() as u64);
+        let Some(kind) = classify_file_kind(&e.path) else {
+            continue;
+        };
+        let fname = e
+            .path
+            .rsplit(['/', '!'])
+            .next()
+            .unwrap_or(&e.path)
+            .to_ascii_lowercase();
+        match kind {
+            IngestFileKind::Json => {
+                if fname == "package.json" {
+                    if let Some(m) = parse_package_json(&e.bytes, &e.path) {
+                        components.extend(m.components);
+                        for (hook, cmd) in m.lifecycle_scripts {
+                            lifecycle_scripts.push((e.path.clone(), hook, cmd));
+                        }
+                        if m.is_vscode_ext && extension.is_none() {
+                            extension = m.extension;
+                            if artifact_kind == ArtifactKind::WebBundle {
+                                artifact_kind = ArtifactKind::VsixExtension;
+                            }
+                        }
+                    }
+                } else if fname == "package-lock.json" {
+                    components.extend(parse_package_lock_json(&e.bytes, &e.path));
+                } else if fname == "manifest.json" {
+                    if let Some(m) = parse_browser_manifest(&e.bytes, &e.path) {
+                        if extension.is_none() {
+                            extension = m.extension;
+                            if artifact_kind == ArtifactKind::WebBundle {
+                                artifact_kind = ArtifactKind::CrxExtension;
+                            }
+                        }
+                    }
+                }
+                files.push(IngestedFile {
+                    path: e.path,
+                    kind,
+                    bytes: e.bytes,
+                });
+            }
+            IngestFileKind::SourceMap => {
+                if let Some(info) = parse_sourcemap(&e.bytes, &e.path, limits) {
+                    components.extend(info.components);
+                    for (vpath, src_text) in info.embedded_sources {
+                        if files.len() < limits.max_files {
+                            files.push(IngestedFile {
+                                path: vpath,
+                                kind: IngestFileKind::Js,
+                                bytes: src_text.into_bytes(),
+                            });
+                        }
+                    }
+                    if info.has_sources_content {
+                        warnings.push(format!("sourcemap exposes sourcesContent: {}", e.path));
+                    }
+                }
+                files.push(IngestedFile {
+                    path: e.path,
+                    kind,
+                    bytes: e.bytes,
+                });
+            }
+            IngestFileKind::Js | IngestFileKind::Html => {
+                files.push(IngestedFile {
+                    path: e.path,
+                    kind,
+                    bytes: e.bytes,
+                });
+            }
+        }
+    }
+
+    IngestedBundle {
+        target,
+        artifact_kind,
+        target_digest_sha256: digest,
+        files,
+        components,
+        extension,
+        lifecycle_scripts,
+        warnings,
+        files_skipped,
+        bytes_scanned,
+        truncated,
+    }
+}
