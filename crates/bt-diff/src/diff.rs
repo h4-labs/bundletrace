@@ -84,6 +84,32 @@ impl DiffReport {
     }
 }
 
+/// Line-independent key for finding drift so minified line shifts do not create phantom churn.
+/// Uses a multiset count in `diff_reports` so adding/removing a duplicate occurrence still registers.
+fn finding_drift_key(f: &Finding) -> (String, String, String) {
+    let norm_snip = f.snippet.split_whitespace().collect::<Vec<_>>().join(" ");
+    (f.rule_id.clone(), f.file.clone(), norm_snip)
+}
+
+fn multiset_diff<'a>(lhs: &'a [Finding], rhs: &'a [Finding]) -> Vec<Finding> {
+    let mut rhs_counts: BTreeMap<(String, String, String), usize> = BTreeMap::new();
+    for f in rhs {
+        *rhs_counts.entry(finding_drift_key(f)).or_insert(0) += 1;
+    }
+    let mut out = Vec::new();
+    for f in lhs {
+        let key = finding_drift_key(f);
+        if let Some(c) = rhs_counts.get_mut(&key) {
+            if *c > 0 {
+                *c -= 1;
+                continue;
+            }
+        }
+        out.push(f.clone());
+    }
+    out
+}
+
 pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
     let ep_key = |m: &str, p: &str| format!("{} {}", m.to_ascii_uppercase(), p);
     let before_eps: BTreeMap<String, _> = before
@@ -291,28 +317,8 @@ pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
         .unwrap_or_default();
     let permissions_added: Vec<String> = a_perms.difference(&b_perms).cloned().collect();
 
-    let b_fp: BTreeSet<&str> = before
-        .findings
-        .iter()
-        .map(|f| f.fingerprint.as_str())
-        .collect();
-    let a_fp: BTreeSet<&str> = after
-        .findings
-        .iter()
-        .map(|f| f.fingerprint.as_str())
-        .collect();
-    let findings_new: Vec<Finding> = after
-        .findings
-        .iter()
-        .filter(|f| !b_fp.contains(f.fingerprint.as_str()))
-        .cloned()
-        .collect();
-    let findings_resolved: Vec<Finding> = before
-        .findings
-        .iter()
-        .filter(|f| !a_fp.contains(f.fingerprint.as_str()))
-        .cloned()
-        .collect();
+    let findings_new = multiset_diff(&after.findings, &before.findings);
+    let findings_resolved = multiset_diff(&before.findings, &after.findings);
 
     DiffReport {
         before_target: before.target.clone(),
@@ -337,5 +343,82 @@ pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
         permissions_added,
         findings_new,
         findings_resolved,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bt_core::{ArtifactKind, Confidence, ScanStats, ToolMeta};
+
+    fn empty_report(target: &str, findings: Vec<Finding>) -> ScanReport {
+        ScanReport {
+            schema_version: "1.0.0".into(),
+            tool: ToolMeta::default(),
+            generated_at: "2026-12-25T00:00:00Z".into(),
+            target: target.into(),
+            artifact_kind: ArtifactKind::WebBundle,
+            target_digest_sha256: "abc".into(),
+            components: vec![],
+            endpoints: vec![],
+            ipc_channels: vec![],
+            webmcp_tools: vec![],
+            server_actions: vec![],
+            crypto_assets: vec![],
+            external_services: vec![],
+            bundlers: vec![],
+            native_binaries: vec![],
+            extension: None,
+            findings,
+            stats: ScanStats::default(),
+            limitations: vec![],
+        }
+    }
+
+    fn mk_finding(rule: &str, file: &str, line: u32, snippet: &str, fp: &str) -> Finding {
+        Finding {
+            id: format!("{rule}-{fp}"),
+            rule_id: rule.into(),
+            title: rule.into(),
+            severity: Severity::High,
+            confidence: Confidence::High,
+            category: "crypto".into(),
+            cwe: None,
+            owasp_api: None,
+            file: file.into(),
+            line,
+            col: 1,
+            snippet: snippet.into(),
+            message: String::new(),
+            remediation: String::new(),
+            taint_chain: None,
+            fingerprint: fp.into(),
+        }
+    }
+
+    #[test]
+    fn multiset_diff_ignores_line_shifts_but_catches_count_changes() {
+        let before = empty_report(
+            "v1",
+            vec![mk_finding("BT-CRYPTO-001", "dist/app.js", 815, "MD5", "a")],
+        );
+        let shifted = empty_report(
+            "v2",
+            vec![mk_finding("BT-CRYPTO-001", "dist/app.js", 920, "MD5", "b")],
+        );
+        let d1 = diff_reports(&before, &shifted);
+        assert!(d1.findings_new.is_empty());
+        assert!(d1.findings_resolved.is_empty());
+
+        let added = empty_report(
+            "v3",
+            vec![
+                mk_finding("BT-CRYPTO-001", "dist/app.js", 920, "MD5", "b"),
+                mk_finding("BT-CRYPTO-001", "dist/app.js", 1040, "MD5", "c"),
+            ],
+        );
+        let d2 = diff_reports(&before, &added);
+        assert_eq!(d2.findings_new.len(), 1);
+        assert!(d2.findings_resolved.is_empty());
     }
 }

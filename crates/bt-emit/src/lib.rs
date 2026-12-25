@@ -1,5 +1,6 @@
 pub mod contract;
 pub mod cyclonedx;
+pub mod diff_html;
 pub mod html;
 pub mod markdown;
 pub mod openapi;
@@ -7,6 +8,7 @@ pub mod sarif;
 
 pub use contract::emit_cli_mcp_contract;
 pub use cyclonedx::emit_cyclonedx_1_7;
+pub use diff_html::emit_diff_html;
 pub use html::emit_html;
 pub use markdown::{emit_diff_markdown, emit_markdown};
 pub use openapi::emit_openapi_3_1;
@@ -80,6 +82,8 @@ mod tests {
                 sample_paths: vec!["/v1/orders/{id}".into()],
                 sources: vec!["bundle".into(), "har".into()],
             }],
+            bundlers: vec![],
+            native_binaries: vec![],
             extension: None,
             findings: vec![Finding {
                 id: "BT-CRYPTO-001-123".into(),

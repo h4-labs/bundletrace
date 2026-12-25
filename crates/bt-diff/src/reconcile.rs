@@ -251,6 +251,8 @@ mod tests {
             server_actions: vec![],
             crypto_assets: vec![],
             external_services: vec![],
+            bundlers: vec![],
+            native_binaries: vec![],
             extension: None,
             findings: vec![],
             stats: ScanStats::default(),
