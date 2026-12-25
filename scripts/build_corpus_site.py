@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build zero-CDN GitHub Pages explorer for the bundletrace empirical OSS corpus."""
+"""Build zero-CDN GitHub Pages explorer for the bundletrace empirical OSS corpus & cross-version drift."""
 
 from __future__ import annotations
 
@@ -13,12 +13,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus-json", default="docs/corpus_2026-12.json")
     ap.add_argument("--corpus-csv", default="docs/corpus_2026-12.csv.gz")
+    ap.add_argument("--diff-json", default="")
+    ap.add_argument("--bench-json", default="")
     ap.add_argument("--site-dir", default="docs/site")
     args = ap.parse_args()
 
     data = json.load(open(args.corpus_json, "r", encoding="utf-8"))
+    diff_data = json.load(open(args.diff_json, "r", encoding="utf-8")) if args.diff_json and os.path.exists(args.diff_json) else None
+    bench_data = json.load(open(args.bench_json, "r", encoding="utf-8")) if args.bench_json and os.path.exists(args.bench_json) else None
     embedded = (
-        json.dumps(data)
+        json.dumps({"corpus": data, "diff": diff_data, "bench": bench_data})
         .replace("</", "<\\/")
         .replace("<!--", "<\\!--")
     )
@@ -42,18 +46,19 @@ h1{font-size:22px;margin:0 0 6px}
 .sub{color:var(--muted);font-size:12.5px}
 .links a{color:var(--accent);text-decoration:none;margin-left:14px;font-size:12.5px}
 .links a:hover{text-decoration:underline}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:18px}
 .kpi{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:11px 13px;min-width:0}
 .kpi .val{font-size:22px;font-weight:700;line-height:1.15}
 .kpi .lbl{font-size:11.5px;color:var(--muted);margin-top:3px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin-bottom:18px}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;min-width:0;margin-bottom:16px}
 .card h2{font-size:14.5px;margin:0 0 10px}
 .bar-row{font-size:12px;margin-bottom:9px}
 .bar-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:3px}
 .bar-head .name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar-track{height:8px;background:var(--code);border-radius:4px;overflow:hidden}
 .bar-fill{height:100%;border-radius:4px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
 input[type=search]{background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:6px 10px;border-radius:6px;min-width:220px;font-size:12.5px}
 button.chip{background:var(--panel);border:1px solid var(--border);color:var(--fg);padding:5px 11px;border-radius:6px;cursor:pointer;font-size:12px}
@@ -63,6 +68,7 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left;vert
 th{background:var(--code);color:var(--muted);font-weight:600}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+.hidden{display:none}
 .note{color:var(--muted);font-size:12px;margin-top:14px;line-height:1.6}
 </style>
 </head>
@@ -80,34 +86,56 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
   </div>
 </header>
 <div class="kpis" id="kpis"></div>
-<div class="grid">
-  <div class="card">
-    <h2>Artifacts Flagged by Rule (Presence Count)</h2>
-    <div id="rule-bars"></div>
+<div class="tabs">
+  <button class="chip active" data-tab="corpus">Corpus Explorer</button>
+  <button class="chip" data-tab="diff" id="tab-diff-btn">Cross-Version Drift</button>
+  <button class="chip" data-tab="bench" id="tab-bench-btn">Benchmarks</button>
+</div>
+<div id="view-corpus">
+  <div class="grid">
+    <div class="card" style="margin-bottom:0">
+      <h2>Artifacts Flagged by Rule (Presence Count)</h2>
+      <div id="rule-bars"></div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <h2>Largest External-Service / Endpoint Footprints</h2>
+      <div id="surface-bars"></div>
+    </div>
   </div>
-  <div class="card">
-    <h2>Largest External-Service / Endpoint Footprints</h2>
-    <div id="surface-bars"></div>
+  <div class="card" style="margin-top:14px">
+    <h2>Scanned Artifacts</h2>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Filter by package name or ecosystem...">
+      <button class="chip active" data-eco="all">All</button>
+      <button class="chip" data-eco="openvsx-vsix">Open VSX (.vsix)</button>
+      <button class="chip" data-eco="npm-web-bundle">npm Web Bundles</button>
+    </div>
+    <table id="tbl"></table>
   </div>
 </div>
-<div class="card">
-  <h2>Scanned Artifacts</h2>
-  <div class="toolbar">
-    <input type="search" id="search" placeholder="Filter by package name or ecosystem...">
-    <button class="chip active" data-eco="all">All</button>
-    <button class="chip" data-eco="openvsx-vsix">Open VSX (.vsix)</button>
-    <button class="chip" data-eco="npm-web-bundle">npm Web Bundles</button>
+<div id="view-diff" class="hidden">
+  <div class="card">
+    <h2>Consecutive Release Drift (Open VSX Extensions)</h2>
+    <table id="diff-tbl"></table>
   </div>
-  <table id="tbl"></table>
+</div>
+<div id="view-bench" class="hidden">
+  <div class="card">
+    <h2 id="bench-title">Reproducible Throughput Benchmark (5 Runs Median)</h2>
+    <table id="bench-tbl"></table>
+  </div>
 </div>
 <p class="note">
   <strong>Methodology &amp; Ethics:</strong> Strictly offline static analysis executed with <code>bundletrace --release</code> (<code>oxc-0.164.0</code>, zero LLM, zero network calls during scanning).
   Only aggregate metadata, rule IDs, timings, and SHA-256 artifact digests are published — zero raw source code, zero credential values, and zero uncoordinated vulnerability disclosures.
-  Heuristic signals (such as activation events, keyword credential-path strings, or plaintext reference URLs inside docs/tests/fallbacks) are not confirmed vulnerabilities.
+  Heuristic signals (activation events, credential-path strings, or Unicode lookup tables) are not confirmed vulnerabilities.
 </p>
 </main>
 <script>
-const D = __DATA__;
+const ROOT = __DATA__;
+const D = ROOT.corpus || {};
+const DF = ROOT.diff;
+const BM = ROOT.bench;
 let eco = "all";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmt(n){return Number(n||0).toLocaleString("en-US");}
@@ -127,26 +155,27 @@ function renderTable(){
     return (r.name + " " + r.ecosystem + " " + r.version).toLowerCase().includes(q);
   });
   document.getElementById("tbl").innerHTML =
-    "<colgroup><col style='width:24%'><col style='width:12%'><col style='width:9%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:7%'></colgroup>" +
-    "<thead><tr><th>Artifact</th><th>Type</th><th class='num'>Size</th><th class='num'>Wall ms</th><th class='num'>JS</th><th class='num'>Comp</th><th class='num'>Endpoints</th><th class='num'>Hosts</th><th class='num'>Crypto</th><th class='num'>Flags</th></tr></thead><tbody>" +
+    "<colgroup><col style='width:24%'><col style='width:9%'><col style='width:8%'><col style='width:8%'><col style='width:7%'><col style='width:7%'><col style='width:8%'><col style='width:7%'><col style='width:8%'><col style='width:7%'><col style='width:7%'></colgroup>" +
+    "<thead><tr><th>Artifact</th><th>Type</th><th class='num'>Size</th><th class='num'>Wall ms</th><th class='num'>JS</th><th class='num'>Bin</th><th class='num'>Comp</th><th class='num'>Hosts</th><th class='num'>AI/MCP</th><th class='num'>Crypto</th><th class='num'>Flags</th></tr></thead><tbody>" +
     rows.map(r => {
       const sz = r.sizeBytes >= 1048576 ? (r.sizeBytes/1048576).toFixed(1)+"M" : Math.round(r.sizeBytes/1024)+"K";
-      return `<tr><td><code>${esc(r.name)}</code><div class='sub'>v${esc(r.version)}</div></td><td>${esc(r.ecosystem === "openvsx-vsix" ? ".vsix" : "web .js")}</td><td class='num'>${sz}</td><td class='num'>${fmt(Math.round(r.wallMs))}</td><td class='num'>${fmt(r.jsParsed)}</td><td class='num'>${fmt(r.components)}</td><td class='num'>${fmt(r.endpoints)}</td><td class='num'>${fmt(r.externalServices)}</td><td class='num'>${fmt(r.cryptoAssets)}</td><td class='num'>${fmt(r.findingsTotal)}</td></tr>`;
+      const ai = (r.aiProviderHosts||0) + (r.mcpHosts||0);
+      return `<tr><td><code>${esc(r.name)}</code><div class='sub'>v${esc(r.version)}</div></td><td>${esc(r.ecosystem === "openvsx-vsix" ? ".vsix" : "web .js")}</td><td class='num'>${sz}</td><td class='num'>${fmt(Math.round(r.wallMs))}</td><td class='num'>${fmt(r.jsParsed)}</td><td class='num'>${fmt(r.nativeBinaries||0)}${r.unsignedNative?` (${r.unsignedNative}u)`:""}</td><td class='num'>${fmt(r.components)}</td><td class='num'>${fmt(r.externalServices)}</td><td class='num'>${fmt(ai)}</td><td class='num'>${fmt(r.cryptoAssets)}</td><td class='num'>${fmt(r.findingsTotal)}</td></tr>`;
     }).join("") + "</tbody>";
 }
 function init(){
   const t = D.totals || {};
   document.getElementById("subtitle").textContent =
-    `${D.artifactsScanned} artifacts (${D.vsixCount} Open VSX .vsix + ${D.webBundleCount} npm web bundles) · ${t.artifactMiB} MiB · ${fmt(t.jsFilesParsed)} JS files parsed in ${(t.wallMsSum/1000).toFixed(1)}s wall-clock · ${D.engine} · ${D.generatedAt}`;
+    `${D.artifactsScanned} artifacts (${D.vsixCount} Open VSX .vsix + ${D.webBundleCount} npm web bundles) · ${t.artifactMiB} MiB · ${fmt(t.jsFilesParsed)} JS files parsed in ${(t.wallMsSum/1000).toFixed(1)}s wall-clock · bundletrace v${D.toolVersion} (${D.engine}) · ${D.generatedAt}`;
   document.getElementById("kpis").innerHTML = [
     ["Artifacts Scanned", fmt(D.artifactsScanned), "var(--accent)"],
     ["JS Files Parsed", fmt(t.jsFilesParsed), "var(--fg)"],
     ["Total Wall Time", (t.wallMsSum/1000).toFixed(1)+"s", "var(--good)"],
     ["Components Recovered", fmt(t.components), "var(--fg)"],
+    ["Native Bins (Unsigned)", fmt(t.nativeBinaries||0)+" ("+fmt(t.unsignedNative||0)+")", "var(--warn)"],
     ["External Hosts", fmt(t.externalServices), "var(--warn)"],
-    ["Crypto Assets (Weak)", fmt(t.cryptoAssets)+" ("+fmt(t.weakCrypto)+")", "var(--warn)"],
+    ["Crypto (Weak)", fmt(t.cryptoAssets)+" ("+fmt(t.weakCrypto)+")", "var(--warn)"],
     ["VSIX Wildcard/Startup", t.wildcardActivationVsix+" / "+t.startupActivationVsix, "var(--bad)"],
-    ["Unicode Flagged", fmt(t.unicodeFlaggedArtifacts), "var(--bad)"],
   ].map(([l,v,c]) => `<div class="kpi"><div class="val" style="color:${c}">${esc(v)}</div><div class="lbl">${esc(l)}</div></div>`).join("");
 
   const ruleItems = Object.entries(D.ruleArtifactPresence||{}).slice(0, 12).map(([k,v]) => ({
@@ -160,10 +189,37 @@ function init(){
   renderBars("surface-bars", surfItems, "var(--accent)", 0);
 
   renderTable();
+
+  if (DF && (DF.diffs||[]).length) {
+    document.getElementById("diff-tbl").innerHTML =
+      "<thead><tr><th>Extension</th><th>Transition</th><th class='num'>Hosts +/-</th><th class='num'>Endpoints +/-</th><th class='num'>Comp +/~</th><th class='num'>Perms +</th><th class='num'>Findings +/-</th></tr></thead><tbody>" +
+      DF.diffs.map(r => `<tr><td><code>${esc(r.extension)}</code></td><td><code>${esc(r.beforeVersion)} -> ${esc(r.afterVersion)}</code></td><td class='num'>+${r.servicesAdded.length} / -${r.servicesRemoved.length}</td><td class='num'>+${r.endpointsAdded} / -${r.endpointsRemoved}</td><td class='num'>+${r.componentsAdded} / ~${r.componentsUpdated}</td><td class='num'>${r.permissionsAdded.length}</td><td class='num'>+${r.findingsNew} / -${r.findingsResolved}</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("tab-diff-btn").classList.add("hidden");
+  }
+
+  if (BM && (BM.results||[]).length) {
+    if (BM.cpu) {
+      document.getElementById("bench-title").textContent = `Reproducible Throughput Benchmark (${BM.results[0].runs} Runs Median · ${BM.cpu})`;
+    }
+    document.getElementById("bench-tbl").innerHTML =
+      "<thead><tr><th>Artifact</th><th class='num'>Size (MiB)</th><th class='num'>bundletrace median (ms)</th><th class='num'>MiB/s</th><th class='num'>Python 2-regex baseline (ms)</th></tr></thead><tbody>" +
+      BM.results.map(r => `<tr><td><code>${esc(r.artifact)}</code></td><td class='num'>${r.sizeMiB}</td><td class='num'>${r.bundletraceMedianMs}</td><td class='num'>${r.bundletraceThroughputMiBs}</td><td class='num'>${r.pythonRegexMedianMs}</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("tab-bench-btn").classList.add("hidden");
+  }
+
   document.getElementById("search").addEventListener("input", renderTable);
-  document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
-    document.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll("[data-eco]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-eco]").forEach(x => x.classList.remove("active"));
     b.classList.add("active"); eco = b.dataset.eco; renderTable();
+  }));
+  document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-tab]").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    ["corpus","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
   }));
 }
 init();
@@ -176,8 +232,8 @@ init();
     out_html = os.path.join(args.site_dir, "index.html")
     with open(out_html, "w", encoding="utf-8") as fh:
         fh.write(html)
-    for src in (args.corpus_json, args.corpus_csv):
-        if os.path.exists(src):
+    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json):
+        if src and os.path.exists(src):
             shutil.copy2(src, os.path.join(args.site_dir, os.path.basename(src)))
     print(f"wrote {out_html}")
     return 0

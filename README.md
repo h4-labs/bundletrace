@@ -10,12 +10,12 @@ Existing scanners break on packaged JS artifacts: `Syft` skips code-inlined depe
 
 | Surface | Extracted / Checked | Rules |
 |---|---|---|
-| **Web / Vite / webpack / Next.js** | `fetch`, `axios`, `ky`, XHR, `WebSocket`, `EventSource`, GraphQL, Next.js RSC Server Actions (`createServerReference`, `Next-Action`), inline `<script>` & sourcemaps | `BT-MAP-001`, `BT-HTML-CSP-001`, `BT-SC-PLAINTEXT-001`, `BT-SC-RAWIP-001` |
-| **Electron (`.asar` & unpacked apps)** | Native Chromium Pickle header reader (bounds-checked, SHA-256 verified), `BrowserWindow` isolation flags, `contextBridge` ↔ `ipcRenderer` ↔ `ipcMain`, scoped intra-procedural taint into `exec`/`spawn`/`fs`/`shell`/`eval`/`innerHTML` | `BT-ELECTRON-001..005`, `BT-IPC-001..002`, `BT-TAINT-EXEC/EVAL/FS/SHELL/XSS-001` |
-| **WebMCP (W3C draft)** | Imperative `document.modelContext` / `navigator.modelContext` (`registerTool`, `provideContext`) and declarative `<form toolname=...>` tools; schema SHA-256 drift detection | `BT-WEBMCP-001`, `BT-WEBMCP-002` |
-| **Extensions (`.vsix` / `.crx`) & Supply Chain** | Safe CRX2/CRX3 + ZIP reader (zip-slip, symlink, ratio & streaming-size guards), `activationEvents`, lifecycle scripts, CSP, bidi/tag-plane/variation-selector runs, credential-path literals, `process.env` dumps, webhooks | `BT-EXT-001..003`, `BT-SC-UNICODE-001`, `BT-SC-ENVDUMP-001`, `BT-SC-CREDREAD-001`, `BT-SC-WEBHOOK-001`, `BT-SEC-001..002` |
-| **Cryptography (CBOM)** | Node `crypto` / WebCrypto algorithm classification, weak primitives (`MD5`, `SHA-1`, `RC4`, `DES`, ECB, deprecated `createCipher`), PQC migration status | `BT-CRYPTO-001` |
-| **Passive HAR & OpenAPI Reconciliation** | Redacts auth headers, cookies, userinfo, and secret query values; aligns `Bundle ↔ HAR ↔ OpenAPI` across `{id}`/`{uuid}`/`{param}` styles to flag Shadow APIs and Ghost routes | `BT-HAR-001..005`, `BT-API-SHADOW-001`, `BT-API-GHOST-001` |
+| **Web / Vite / webpack / esbuild / Next.js** | `fetch`, `axios`, `ky`, XHR, `WebSocket`, `EventSource`, GraphQL, Next.js RSC Server Actions (`createServerReference`, `Next-Action`), inline `<script>`, sourcemaps, bundler & inlined-dependency fingerprinting | `BT-MAP-001`, `BT-HTML-CSP-001`, `BT-SC-PLAINTEXT-001`, `BT-SC-RAWIP-001` |
+| **Electron (`.asar` & unpacked apps)** | Native Chromium Pickle header reader (bounds-checked, SHA-256 verified), `BrowserWindow` isolation flags, `contextBridge` ↔ `ipcRenderer` ↔ `ipcMain`, closure-aware intra-procedural taint with shadowing & sanitizer suppression | `BT-ELECTRON-001..005`, `BT-IPC-001..002`, `BT-TAINT-EXEC/EVAL/FS/SHELL/XSS-001` |
+| **AI / MCP / WebMCP** | Browser-exposed LLM SDKs (`dangerouslyAllowBrowser: true`), MCP transports (`StreamableHTTPClientTransport`, `SSEClientTransport`, `StdioClientTransport`), RFC 9728 metadata, `ai-provider` host classification, W3C WebMCP (`document.modelContext` / `navigator.modelContext`, `<form toolname=...>`) | `BT-AI-001`, `BT-AI-002`, `BT-WEBMCP-001`, `BT-WEBMCP-002` |
+| **Extensions (`.vsix` / `.crx`), Native Binaries & Supply Chain** | Safe CRX2/CRX3 + ZIP reader (zip-slip, symlink, ratio & streaming-size guards), PE/Mach-O/ELF/WASM inspector (`WIN_CERTIFICATE` / `LC_CODE_SIGNATURE` presence + SHA-256), `activationEvents`, lifecycle scripts, CSP, bidi/tag-plane/variation-selector runs, credential-path literals, `process.env` dumps, webhooks | `BT-BIN-001`, `BT-EXT-001..003`, `BT-SC-UNICODE-001`, `BT-SC-ENVDUMP-001`, `BT-SC-CREDREAD-001`, `BT-SC-WEBHOOK-001`, `BT-SEC-001..002` |
+| **Offline Advisories & Cryptography (CBOM)** | Exact offline CVE matching (`CVE-2025-55182`, `CVE-2025-66478`, `CVE-2021-23337`, `CVE-2024-39338`), Node `crypto` / WebCrypto classification, weak primitives (`MD5`, `SHA-1`, `RC4`, `DES`, ECB, `createCipher`), PQC migration status | `BT-CVE-001`, `BT-CRYPTO-001` |
+| **Passive HAR & OpenAPI Reconciliation** | Redacts auth headers, cookies, userinfo, and secret query values; aligns `Bundle ↔ HAR ↔ OpenAPI` across `{id}`/`{uuid}`/`{param}` styles; line-independent multiset diffing | `BT-HAR-001..005`, `BT-API-SHADOW-001`, `BT-API-GHOST-001` |
 
 ## Install
 
@@ -47,15 +47,16 @@ bundletrace export report.json --format contract --out contract.json
 bundletrace export report.json --format sarif --out report.sarif
 bundletrace export report.json --format html --out report.html
 
-# Gate CI on Shadow APIs or release-to-release surface regressions
+# Gate CI on Shadow APIs, exact offline CVEs, or release-to-release surface drift
 bundletrace reconcile ./dist --har capture.har --openapi openapi.yaml --fail-on high
-bundletrace diff before.json after.json --format markdown --fail-on high
+bundletrace audit-cve ./dist --fail-on critical
+bundletrace diff before.json after.json --format html --out diff.html --fail-on high
 ```
 
 ### Sample `bundletrace demo` Output
 
 ```text
-bundletrace 0.1.0 — offline synthetic demo (zero network, zero LLM)
+bundletrace 0.2.0 — offline synthetic demo (zero network, zero LLM)
 
 TARGET        : synthetic-demo.asar (electron-asar)
 INVENTORY     : 3 components · 3 endpoints · 1 IPC · 1 WebMCP · 1 Server Actions · 1 crypto
@@ -78,7 +79,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.1.0
+- uses: h4-labs/bundletrace@v0.2.0
   with:
     target: "dist/"
     format: sarif
@@ -90,21 +91,22 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
     sarif_file: bundletrace.sarif
 ```
 
-## Empirical Corpus (`n=50`, 2026-12-25)
+## Empirical Corpus (`n=83`, 2026-12-25)
 
-- [Interactive Corpus Explorer](https://h4-labs.github.io/bundletrace/) · [Report](docs/corpus-2026-12.md) · [Summary JSON](docs/corpus_2026-12.json) · [CSV.gz](docs/corpus_2026-12.csv.gz)
-- Reproducible offline sweep of **40 Open VSX `.vsix` extensions + 10 minified npm web bundles** (**`364.6 MiB`**, **`4,774` JS files**) scanned in **`10.41 s` total wall-clock** (`0` errors, `0` panics; `35.0 MiB/s`).
-- Hardening against this corpus caught and fixed a real UTF-8 char-boundary panic on `ms-python.python@2026.14.0`, cross-function taint collisions in minified webpack bundles (`bierner.markdown-mermaid` `19 -> 0` high FPs, `saoudrizwan.claude-dev` `54 -> 2`), bare PEM-header false positives, and placeholder domains in SaaS-BOM hosts.
+- [Interactive Corpus Explorer](https://h4-labs.github.io/bundletrace/) · [Corpus Report](docs/corpus-2026-12.md) · [Cross-Version Drift](docs/cross_version_diff_2026-12.md) · [Summary JSON](docs/corpus_2026-12.json) · [Benchmarks JSON](docs/bench_2026-12.json) · [CSV.gz](docs/corpus_2026-12.csv.gz)
+- Reproducible offline sweep of **68 Open VSX `.vsix` extensions + 15 minified npm web bundles** (`1` oversized `141 MB` target skipped cleanly at the `90 MB` cap): **`657.32 MiB`**, **`10,954` JS files** scanned in **`20.33 s` total wall-clock** (`0` crashes, `32.3 MiB/s`).
+- Surfaced **174 native binaries** (`12` unsigned PE/Mach-O across `5` extensions, including identical SHA-256 `crypt32-ia32.node` / `crypt32-x64.node` addons shipped by both `continue.continue@2.1.0` and `amazonwebservices.amazon-q-vscode@2.13.0`), **3 extensions with exact offline CVE matches** (`lodash`/`axios`), **5 extensions with MCP transport/OAuth markers**, and real release-to-release surface drift across 8 Open VSX extension pairs (`rooveterinaryinc.roo-cline 3.53.0 -> 3.54.0`: `+2 / -16` hosts, `+0 / -7` endpoints).
+- **Throughput vs baseline (5-run median, `i9-12900` WSL1):** on `ritwickdey.liveserver-5.7.10.vsix` (`5.3 MiB`, `3,557` JS files), full `oxc` AST/CBOM/SBOM/SHA-256 analysis finishes in `135.3 ms` vs `163.2 ms` for a naive 2-regex Python script; on `saoudrizwan.claude-dev-4.1.30.vsix` (`13.7 MiB`), `bundletrace` takes `3,770.4 ms` (`11` CBOM findings) vs `1,338.9 ms` (`250` raw regex hits, `4,620` raw URL hits).
 
 ## Workspace Layout
 
-- `crates/bt-core` — canonical report schema, limits, secret redaction, host classification, structured stderr logger
-- `crates/bt-ingest` — bounded ASAR, CRX2/CRX3/ZIP, sourcemap, `package.json`, `package-lock.json`, and browser `manifest.json` parsers
-- `crates/bt-js` — `oxc_parser`/`oxc_semantic` (`=0.164.0`) analyzer, function-scoped taint tracking, WebMCP/RSC/IPC/CBOM/Unicode checks
+- `crates/bt-core` — canonical report schema, limits, secret redaction, host classification (`ai-provider`, `mcp`, etc.), structured stderr logger
+- `crates/bt-ingest` — bounded ASAR, CRX2/CRX3/ZIP, PE/Mach-O/ELF/WASM binary inspector, sourcemap, `package.json`, `package-lock.json`, and browser `manifest.json` parsers
+- `crates/bt-js` — `oxc_parser`/`oxc_semantic` (`=0.164.0`) analyzer, closure-aware taint tracking, bundler/inlined-dep fingerprinting, AI/MCP surface checks, exact offline CVE advisories, WebMCP/RSC/IPC/CBOM/Unicode checks
 - `crates/bt-har` — passive HAR parser with secret scrubbing and OpenAPI 3.0/3.1 JSON/YAML loader
-- `crates/bt-diff` — `Bundle <-> HAR <-> OpenAPI` reconciliation and release-to-release surface drift
-- `crates/bt-emit` — CycloneDX 1.7, OpenAPI 3.1, CLI/MCP contract, SARIF 2.1.0, Markdown, and zero-CDN HTML emitters
-- `crates/bundletrace` — CLI binary (`scan`, `reconcile`, `diff`, `export`, `demo`, `version`)
+- `crates/bt-diff` — `Bundle <-> HAR <-> OpenAPI` reconciliation and line-independent multiset release diff
+- `crates/bt-emit` — CycloneDX 1.7, OpenAPI 3.1, CLI/MCP contract, SARIF 2.1.0, Markdown, and zero-CDN HTML (scan + diff) emitters
+- `crates/bundletrace` — CLI binary (`scan`, `reconcile`, `diff`, `export`, `audit-cve`, `demo`, `version`)
 - `npm/` — `npx` launcher verifying release `SHA256SUMS.txt`
 
 ## Exit Codes & Logging
@@ -121,6 +123,8 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 - **Heuristic signals require review:** `BT-SC-UNICODE-001`, `BT-SC-CREDREAD-001`, `BT-SC-ENVDUMP-001`, and `BT-EXT-001` flag patterns that also appear legitimately in terminal/i18n Unicode tables, config loaders, or language-server wrappers.
 - **Dependency recovery without lockfiles:** bundled library names recovered from banners (`source: "banner"`) are marked `heuristic` and may miss heavily stripped or tree-shaken libraries.
 - **CycloneDX 1.7 CBOM scope:** classifies literal algorithm names and Node/WebCrypto API calls; it does not prove key lengths generated dynamically at runtime or certify full EU CRA legal compliance.
+- **Native signature checks are structural, not trust-verified:** `BT-BIN-001` checks whether PE (`WIN_CERTIFICATE`) or Mach-O (`LC_CODE_SIGNATURE`) signature headers are present and non-empty; it does not validate certificate chains, notarization, or CRL/OCSP revocation offline.
+- **Offline CVE table scope:** `audit-cve` checks a small curated set of verified high-impact package ranges (`CVE-2025-55182`, `CVE-2025-66478`, `CVE-2021-23337`, `CVE-2024-39338`) without network access; it does not replace a full OSV/NVD database feed.
 - **WebMCP draft status:** `document.modelContext` / `navigator.modelContext` and declarative `<form toolname=...>` reflect the W3C Community Group draft and may evolve.
 
 ## Verify Locally

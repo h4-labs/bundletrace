@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.0] - 2026-12-25
+
+- **Closure-aware intra-procedural taint:** preserves outer taint into nested closures while respecting parameter shadowing, clean re-declarations, and common sanitizer calls (`sanitize`, `escapeHtml`, `encodeURIComponent`, `basename`, `parseInt`, `Number`, `Boolean`).
+- **Native binary & WASM inspection (`bt-ingest::native`):** inspects `.node`, `.wasm`, `.dll`, `.exe`, `.dylib`, and `.so` headers (ELF, PE/`WIN_CERTIFICATE`, Mach-O/fat/`LC_CODE_SIGNATURE`, WASM) with SHA-256 digests and `BT-BIN-001` unsigned PE/Mach-O reporting.
+- **Bundler & inlined dependency fingerprinting (`bt-js::bundler`):** identifies `webpack`, `turbopack`, `vite`, `esbuild`, `parcel`, and `rolldown` plus 20 structural dependency markers.
+- **AI / MCP surface & exact offline CVEs (`bt-js::ai_surface`, `bt-js::advisories`):** flags `dangerouslyAllowBrowser: true` (`BT-AI-002`), MCP transports and RFC 9728 metadata (`BT-AI-001`), classifies `ai-provider` hosts, and adds `audit-cve` (`CVE-2025-55182`, `CVE-2025-66478`, `CVE-2021-23337`, `CVE-2024-39338`).
+- **Diff accuracy & HTML output:** switched `diff_reports` from line-sensitive fingerprint matching to line-independent multiset matching `(rule_id, file, normalized_snippet)`, cutting phantom churn on `rooveterinaryinc.roo-cline 3.53.0 -> 3.54.0` from `+49 / -49` to `+1 / -1`. Added `diff --format html` zero-CDN interactive report and full binary E2E CLI tests (`cli_e2e.rs`).
+- **Expanded empirical corpus (`n=83`), cross-version drift & benchmarks:** `68` Open VSX `.vsix` + `15` npm web bundles (`657.32 MiB`, `10,954` JS files, `20.33 s`, `174` native binaries, `12` unsigned PE/Mach-O, `0` crashes); 8 consecutive Open VSX release diffs; 5-run median benchmark vs naive 2-regex Python baseline.
+- **Release workflow resilience:** required `build-core` (`ubuntu-latest` + `windows-latest`), optional `build-macos` (`macos-15`, `continue-on-error: true`, `timeout-minutes: 25`), ensuring macOS queue starvation never blocks Linux/Windows release artifacts or SLSA attestations.
+
 ## [0.1.0] - 2026-12-25
 
 Initial release of `bundletrace`:
