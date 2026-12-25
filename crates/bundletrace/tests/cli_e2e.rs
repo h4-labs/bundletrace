@@ -71,6 +71,16 @@ fn end_to_end_scan_reconcile_diff_html_and_audit_cve() {
         "GREEN"
     );
 
+    // Export EU CRA technical readiness snapshot
+    let cra = Command::new(bin())
+        .args(["export", rep_path.to_str().unwrap(), "--format", "cra"])
+        .output()
+        .unwrap();
+    assert!(cra.status.success());
+    let cra_md = String::from_utf8(cra.stdout).unwrap();
+    assert!(cra_md.contains("Annex I, Part II (1)"));
+    assert!(cra_md.contains("does not constitute legal certification"));
+
     // Diff two synthetic reports into HTML
     let app_v2 = tmp.join("sample-v2");
     fs::create_dir_all(&app_v2).unwrap();

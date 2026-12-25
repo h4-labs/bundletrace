@@ -7,8 +7,8 @@ use bt_core::{
 };
 use bt_diff::{diff_reports, reconcile_surfaces};
 use bt_emit::{
-    emit_cli_mcp_contract, emit_cyclonedx_1_7, emit_diff_html, emit_diff_markdown, emit_html,
-    emit_markdown, emit_openapi_3_1, emit_sarif_2_1,
+    emit_cli_mcp_contract, emit_cra_markdown, emit_cyclonedx_1_7, emit_diff_html,
+    emit_diff_markdown, emit_html, emit_markdown, emit_openapi_3_1, emit_sarif_2_1,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
 use bt_ingest::{
@@ -23,9 +23,19 @@ use rayon::prelude::*;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
+
+fn write_stdout_line(s: &str) -> Result<()> {
+    let mut out = io::stdout().lock();
+    match writeln!(out, "{s}") {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        Err(e) => Err(e.into()),
+    }
+}
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum OutputFormat {
@@ -36,6 +46,7 @@ enum OutputFormat {
     Sarif,
     Markdown,
     Html,
+    Cra,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -176,7 +187,7 @@ fn write_output(out: Option<&Path>, content: &str) -> Result<()> {
         }
         fs::write(p, content).with_context(|| format!("write output {}", p.display()))?;
     } else {
-        println!("{content}");
+        write_stdout_line(content)?;
     }
     Ok(())
 }
@@ -558,6 +569,7 @@ fn render_report(report: &ScanReport, format: OutputFormat, tlp: &str) -> Result
         OutputFormat::Sarif => Ok(serde_json::to_string_pretty(&emit_sarif_2_1(report))?),
         OutputFormat::Markdown => Ok(emit_markdown(report)),
         OutputFormat::Html => Ok(emit_html(report)),
+        OutputFormat::Cra => Ok(emit_cra_markdown(report)),
     }
 }
 
@@ -680,12 +692,20 @@ document.modelContext.registerTool({
             .then_with(|| a.line.cmp(&b.line))
     });
 
-    println!(
+    let mut buf = String::new();
+    use std::fmt::Write as _;
+    let _ = writeln!(
+        buf,
         "bundletrace {} — offline synthetic demo (zero network, zero LLM)\n",
         env!("CARGO_PKG_VERSION")
     );
-    println!("TARGET        : {} ({})", rep.target, rep.artifact_kind);
-    println!(
+    let _ = writeln!(
+        buf,
+        "TARGET        : {} ({})",
+        rep.target, rep.artifact_kind
+    );
+    let _ = writeln!(
+        buf,
         "INVENTORY     : {} components · {} endpoints · {} IPC · {} WebMCP · {} Server Actions · {} crypto",
         rep.components.len(),
         rep.endpoints.len(),
@@ -694,17 +714,20 @@ document.modelContext.registerTool({
         rep.server_actions.len(),
         rep.crypto_assets.len()
     );
-    println!(
+    let _ = writeln!(
+        buf,
         "RECONCILIATION: {} matched · {} shadow APIs · {} ghost routes\n",
         rec.summary.matched_all, rec.summary.shadow_apis_count, rec.summary.ghost_routes_count
     );
-    println!(
+    let _ = writeln!(
+        buf,
         "{:<9} {:<20} {:<12} TITLE",
         "SEVERITY", "RULE", "CONFIDENCE"
     );
-    println!("{}", "-".repeat(78));
+    let _ = writeln!(buf, "{}", "-".repeat(78));
     for f in &rep.findings {
-        println!(
+        let _ = writeln!(
+            buf,
             "{:<9} {:<20} {:<12} {}",
             f.severity.as_str().to_ascii_uppercase(),
             f.rule_id,
@@ -712,7 +735,7 @@ document.modelContext.registerTool({
             f.title
         );
     }
-    Ok(())
+    write_stdout_line(buf.trim_end())
 }
 
 fn run() -> Result<ExitCode> {
@@ -721,10 +744,10 @@ fn run() -> Result<ExitCode> {
 
     match cli.command {
         Commands::Version => {
-            println!(
+            write_stdout_line(&format!(
                 "bundletrace {} (engine=oxc-0.164.0)",
                 env!("CARGO_PKG_VERSION")
-            );
+            ))?;
             Ok(ExitCode::SUCCESS)
         }
         Commands::Demo => {
@@ -840,15 +863,12 @@ fn run() -> Result<ExitCode> {
             let rep = load_report_or_scan(&target, &limits, &logger)?;
             let hits = check_known_advisories(&rep.components);
             let max_sev = hits.iter().map(|f| f.severity).max();
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&json!({
-                    "target": rep.target,
-                    "componentsChecked": rep.components.len(),
-                    "advisoriesMatched": hits.len(),
-                    "findings": hits,
-                }))?
-            );
+            write_stdout_line(&serde_json::to_string_pretty(&json!({
+                "target": rep.target,
+                "componentsChecked": rep.components.len(),
+                "advisoriesMatched": hits.len(),
+                "findings": hits,
+            }))?)?;
             if check_threshold(max_sev, fail_on) {
                 Ok(ExitCode::from(1))
             } else {

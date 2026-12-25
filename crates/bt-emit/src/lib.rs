@@ -1,4 +1,5 @@
 pub mod contract;
+pub mod cra;
 pub mod cyclonedx;
 pub mod diff_html;
 pub mod html;
@@ -7,6 +8,7 @@ pub mod openapi;
 pub mod sarif;
 
 pub use contract::emit_cli_mcp_contract;
+pub use cra::emit_cra_markdown;
 pub use cyclonedx::emit_cyclonedx_1_7;
 pub use diff_html::emit_diff_html;
 pub use html::emit_html;
@@ -144,5 +146,9 @@ mod tests {
         assert!(!html.contains("Weak hash </script>"));
         assert!(html.contains("<\\/script>"));
         assert!(html.contains("<\\!--"));
+
+        let cra = emit_cra_markdown(&r);
+        assert!(cra.contains("EU CRA Technical Readiness Evidence Snapshot"));
+        assert!(cra.contains("does not constitute legal certification"));
     }
 }
