@@ -1,0 +1,12 @@
+[package]
+name = "bt-diff"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Release-to-release surface drift and Bundle/HAR/OpenAPI shadow-API reconciliation"
+
+[dependencies]
+bt-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
