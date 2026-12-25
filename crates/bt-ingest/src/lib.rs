@@ -1,11 +1,13 @@
 pub mod asar;
 pub mod crx;
 pub mod manifest;
+pub mod native;
 pub mod sourcemap;
 
 pub use asar::{build_synthetic_asar, read_asar_bytes, should_keep_file, AsarEntry, AsarError};
 pub use crx::{read_zip_or_crx_bytes, strip_crx_header, ArchiveError};
 pub use manifest::{parse_browser_manifest, parse_package_json, parse_package_lock_json};
+pub use native::{inspect_native_binary, is_native_binary_path, NativeBinaryInfo};
 pub use sourcemap::{parse_sourcemap, SourceMapInfo};
 
 use bt_core::redact::sha256_hex;
@@ -58,6 +60,7 @@ pub struct IngestedBundle {
     pub components: Vec<ComponentRecord>,
     pub extension: Option<ExtensionMetadata>,
     pub lifecycle_scripts: Vec<(String, String, String)>,
+    pub native_binaries: Vec<NativeBinaryInfo>,
     pub warnings: Vec<String>,
     pub files_skipped: usize,
     pub bytes_scanned: u64,
@@ -295,10 +298,17 @@ pub fn finalize_entries(
     let mut components = Vec::new();
     let mut extension: Option<ExtensionMetadata> = None;
     let mut lifecycle_scripts = Vec::new();
+    let mut native_binaries = Vec::new();
     let mut bytes_scanned = 0u64;
 
     for e in raw_entries {
         bytes_scanned = bytes_scanned.saturating_add(e.bytes.len() as u64);
+        if is_native_binary_path(&e.path) {
+            let info = inspect_native_binary(&e.path, &e.bytes);
+            components.push(info.to_component());
+            native_binaries.push(info);
+            continue;
+        }
         let Some(kind) = classify_file_kind(&e.path) else {
             continue;
         };
@@ -381,6 +391,7 @@ pub fn finalize_entries(
         components,
         extension,
         lifecycle_scripts,
+        native_binaries,
         warnings,
         files_skipped,
         bytes_scanned,

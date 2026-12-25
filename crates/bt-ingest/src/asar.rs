@@ -272,7 +272,7 @@ pub fn should_keep_file(path: &str) -> bool {
     matches!(
         fname,
         "package.json" | "package-lock.json" | "manifest.json" | "extension.vsixmanifest"
-    )
+    ) || crate::native::is_native_binary_path(&lower)
 }
 
 /// Helper to build a valid synthetic ASAR archive in memory (used by tests and `bundletrace demo`).
