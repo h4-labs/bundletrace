@@ -20,6 +20,14 @@ Existing scanners break on packaged JS artifacts: `Syft` skips code-inlined depe
 ## Install
 
 ```bash
+# Homebrew (Linux x86_64 prebuilt binary)
+brew tap h4-labs/tap
+brew install bundletrace
+
+# Scoop (Windows x64)
+scoop bucket add h4-labs https://github.com/h4-labs/scoop-bucket
+scoop install h4-labs/bundletrace
+
 # From release binary via npx launcher (verifies SHA256SUMS.txt)
 npx bundletrace version
 
@@ -46,6 +54,7 @@ bundletrace export report.json --format openapi --out openapi.json
 bundletrace export report.json --format contract --out contract.json
 bundletrace export report.json --format sarif --out report.sarif
 bundletrace export report.json --format html --out report.html
+bundletrace export report.json --format cra --out eu-cra-readiness.md
 
 # Gate CI on Shadow APIs, exact offline CVEs, or release-to-release surface drift
 bundletrace reconcile ./dist --har capture.har --openapi openapi.yaml --fail-on high
@@ -56,7 +65,7 @@ bundletrace diff before.json after.json --format html --out diff.html --fail-on 
 ### Sample `bundletrace demo` Output
 
 ```text
-bundletrace 0.2.0 — offline synthetic demo (zero network, zero LLM)
+bundletrace 0.3.0 — offline synthetic demo (zero network, zero LLM)
 
 TARGET        : synthetic-demo.asar (electron-asar)
 INVENTORY     : 3 components · 3 endpoints · 1 IPC · 1 WebMCP · 1 Server Actions · 1 crypto
@@ -79,7 +88,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.2.0
+- uses: h4-labs/bundletrace@v0.3.0
   with:
     target: "dist/"
     format: sarif
@@ -91,12 +100,13 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
     sarif_file: bundletrace.sarif
 ```
 
-## Empirical Corpus (`n=83`, 2026-12-25)
+## Empirical Corpora (`n=94` Total Across 3 Ecosystems, 2026-12-25)
 
-- [Interactive Corpus Explorer](https://h4-labs.github.io/bundletrace/) · [Corpus Report](docs/corpus-2026-12.md) · [Cross-Version Drift](docs/cross_version_diff_2026-12.md) · [Summary JSON](docs/corpus_2026-12.json) · [Benchmarks JSON](docs/bench_2026-12.json) · [CSV.gz](docs/corpus_2026-12.csv.gz)
-- Reproducible offline sweep of **68 Open VSX `.vsix` extensions + 15 minified npm web bundles** (`1` oversized `141 MB` target skipped cleanly at the `90 MB` cap): **`657.32 MiB`**, **`10,954` JS files** scanned in **`20.33 s` total wall-clock** (`0` crashes, `32.3 MiB/s`).
-- Surfaced **174 native binaries** (`12` unsigned PE/Mach-O across `5` extensions, including identical SHA-256 `crypt32-ia32.node` / `crypt32-x64.node` addons shipped by both `continue.continue@2.1.0` and `amazonwebservices.amazon-q-vscode@2.13.0`), **3 extensions with exact offline CVE matches** (`lodash`/`axios`), **5 extensions with MCP transport/OAuth markers**, and real release-to-release surface drift across 8 Open VSX extension pairs (`rooveterinaryinc.roo-cline 3.53.0 -> 3.54.0`: `+2 / -16` hosts, `+0 / -7` endpoints).
-- **Throughput vs baseline (5-run median, `i9-12900` WSL1):** on `ritwickdey.liveserver-5.7.10.vsix` (`5.3 MiB`, `3,557` JS files), full `oxc` AST/CBOM/SBOM/SHA-256 analysis finishes in `135.3 ms` vs `163.2 ms` for a naive 2-regex Python script; on `saoudrizwan.claude-dev-4.1.30.vsix` (`13.7 MiB`), `bundletrace` takes `3,770.4 ms` (`11` CBOM findings) vs `1,338.9 ms` (`250` raw regex hits, `4,620` raw URL hits).
+- [Interactive Explorer](https://h4-labs.github.io/bundletrace/) · [VSIX + Web Report (`n=83`)](docs/corpus-2026-12.md) · [Electron ASAR Report (`n=11`)](docs/electron-asar-2026-12.md) · [Cross-Version Drift (`n=8`)](docs/cross_version_diff_2026-12.md) · [Benchmarks JSON](docs/bench_2026-12.json)
+- **Combined offline sweep:** **`94` real public OSS artifacts** (`68` Open VSX `.vsix` + `15` minified npm web bundles + `11` Electron `app.asar` desktop builds) totaling **`1,288.31 MiB` (`1.26 GiB`)**, **`24,922` JS files parsed** in **`24.19 s` wall-clock** (`53.3 MiB/s`, `0` crashes/panics).
+- **Electron `app.asar` (`n=11`, `630.99 MiB`, `13,968` JS in `3.86 s` = `163.3 MiB/s`):** extracted **`545` IPC channels**, `339` external hosts, `13` WASM/native binaries, and `116` crypto assets (`29` weak). Auditing every `critical`/`high` hit caught and fixed two real false positives (`sk-SK` locale chunk filenames matching `openai-or-anthropic-key` on `triliumnext/Trilium`, and 3-arg local `createCipher(key, bits, bool)` helper calls on `bitwarden/clients`, clearing Bitwarden to `0` critical / `0` high).
+- **Open VSX + Web (`n=83`, `657.32 MiB`, `10,954` JS in `20.33 s`):** surfaced `174` native binaries (`12` unsigned PE/Mach-O, including byte-identical `crypt32-ia32.node` / `crypt32-x64.node` addons shared by `continue.continue@2.1.0` and `amazonwebservices.amazon-q-vscode@2.13.0`), `3` extensions matching exact offline CVEs (`lodash`/`axios`), and `5` extensions with MCP transport/OAuth markers.
+- **Deterministic fuzzing:** `50,000` `proptest` executions (`10,000` per target across `asar`, `crx`/ZIP, `native` PE/Mach-O/ELF/WASM, `har`, and `oxc` JS analyzer) completed with `0` panics.
 
 ## Workspace Layout
 

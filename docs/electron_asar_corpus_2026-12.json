@@ -1,0 +1,459 @@
+{
+  "generatedAt": "2026-12-25T22:06:19Z",
+  "appsScanned": 11,
+  "skipped": [
+    {
+      "repo": "minbrowser/min",
+      "tag": "v1.35.8",
+      "asset": "Min-v1.35.8-windows.zip",
+      "reason": "no_app_asar"
+    },
+    {
+      "repo": "ferdium/ferdium-app",
+      "tag": "v7.2.3",
+      "asset": "Ferdium-linux-7.2.3.tar.gz",
+      "reason": "no_app_asar"
+    }
+  ],
+  "totals": {
+    "asarMiB": 630.99,
+    "jsParsed": 13968,
+    "wallMsSum": 3863.92,
+    "ipcChannels": 545,
+    "externalServices": 339,
+    "endpoints": 39,
+    "nativeBinaries": 13,
+    "unsignedNative": 0,
+    "cryptoAssets": 116,
+    "weakCrypto": 29
+  },
+  "apps": [
+    {
+      "repo": "electron/fiddle",
+      "tag": "v0.39.0",
+      "asset": "Electron.Fiddle-darwin-x64-0.39.0.zip",
+      "asarBytes": 21928002,
+      "asarSha256": "fb1e39dea466dae3c4b6717c52f66a74adabb927bd2bdbcd8e31c74cf4f1528a",
+      "wallMs": 242.0,
+      "jsParsed": 89,
+      "parseErrors": 17,
+      "bundlers": [
+        "webpack"
+      ],
+      "components": 42,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 2,
+      "externalServices": 26,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 22,
+      "cryptoAssets": 5,
+      "weakCrypto": 3,
+      "findingsTotal": 19,
+      "sevCounts": {
+        "critical": 0,
+        "high": 1,
+        "medium": 16,
+        "low": 2,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 2,
+        "BT-IPC-001": 9,
+        "BT-POSTMSG-001": 6,
+        "BT-MAP-001": 1,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 1
+    },
+    {
+      "repo": "gitify-app/gitify",
+      "tag": "v8.4.0",
+      "asset": "Gitify-8.4.0-universal-mac.zip",
+      "asarBytes": 7545142,
+      "asarSha256": "db19d943143dc5517c020a9f14483b521ddfce06be049e92015d0a06fa96a945",
+      "wallMs": 78.29,
+      "jsParsed": 269,
+      "parseErrors": 0,
+      "bundlers": [
+        "esbuild"
+      ],
+      "components": 32,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 0,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 5,
+      "cryptoAssets": 1,
+      "weakCrypto": 1,
+      "findingsTotal": 62,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 3,
+        "low": 59,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 1,
+        "BT-POSTMSG-001": 2,
+        "BT-MAP-001": 58,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 58
+    },
+    {
+      "repo": "SpacingBat3/WebCord",
+      "tag": "v5.0.3",
+      "asset": "WebCord-win32-x64-5.0.3.zip",
+      "asarBytes": 4990475,
+      "asarSha256": "fc1e90829dabce218d56bf45bd2e1e2b95343c5e953c1373a25aa0d8fb4871bf",
+      "wallMs": 40.73,
+      "jsParsed": 202,
+      "parseErrors": 2,
+      "bundlers": [
+        "webpack"
+      ],
+      "components": 31,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 1,
+      "externalServices": 43,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 20,
+      "cryptoAssets": 2,
+      "weakCrypto": 2,
+      "findingsTotal": 6,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 3,
+        "low": 3,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 2,
+        "BT-POSTMSG-001": 1,
+        "BT-MAP-001": 3
+      },
+      "warningsCount": 3
+    },
+    {
+      "repo": "sindresorhus/caprine",
+      "tag": "v2.61.0",
+      "asset": "Caprine-2.61.0-mac.zip",
+      "asarBytes": 23424259,
+      "asarSha256": "2127ef59c55752a00ed6dcd9b45e9740149f53fe48ade0da557bc03313cb61b7",
+      "wallMs": 103.25,
+      "jsParsed": 3767,
+      "parseErrors": 5,
+      "bundlers": [
+        "webpack"
+      ],
+      "components": 641,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 18,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 4,
+      "cryptoAssets": 6,
+      "weakCrypto": 1,
+      "findingsTotal": 225,
+      "sevCounts": {
+        "critical": 0,
+        "high": 2,
+        "medium": 6,
+        "low": 217,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 1,
+        "BT-CVE-001": 1,
+        "BT-IPC-001": 1,
+        "BT-POSTMSG-001": 3,
+        "BT-SC-CREDREAD-001": 2,
+        "BT-MAP-001": 213,
+        "BT-SC-ENVDUMP-001": 4
+      },
+      "warningsCount": 250
+    },
+    {
+      "repo": "triliumnext/Trilium",
+      "tag": "v0.109.0",
+      "asset": "TriliumNotes-v0.109.0-linux-x64.zip",
+      "asarBytes": 154477028,
+      "asarSha256": "0db86b2869163ab8dbc7ea92e8e0577f41cf5c41c99ab3b5c6374a2740ea1fae",
+      "wallMs": 859.69,
+      "jsParsed": 1702,
+      "parseErrors": 0,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 23,
+      "nativeBinaries": 8,
+      "unsignedNative": 0,
+      "endpoints": 18,
+      "externalServices": 63,
+      "aiProviderHosts": 6,
+      "mcpHosts": 0,
+      "ipcChannels": 147,
+      "cryptoAssets": 46,
+      "weakCrypto": 9,
+      "findingsTotal": 98,
+      "sevCounts": {
+        "critical": 0,
+        "high": 6,
+        "medium": 87,
+        "low": 5,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 9,
+        "BT-SC-UNICODE-001": 4,
+        "BT-TAINT-SHELL-001": 1,
+        "BT-IPC-001": 59,
+        "BT-POSTMSG-001": 20,
+        "BT-SC-ENVDUMP-001": 5
+      },
+      "warningsCount": 0
+    },
+    {
+      "repo": "mattermost/desktop",
+      "tag": "v6.4.3",
+      "asset": "mattermost-desktop-6.4.3-linux-x64.tar.gz",
+      "asarBytes": 10666108,
+      "asarSha256": "d0fd708af47f9c9a6c70bf0984392628bd91421589e4eb4de417c73a232cfceb",
+      "wallMs": 74.66,
+      "jsParsed": 50,
+      "parseErrors": 0,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 44,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 10,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 113,
+      "cryptoAssets": 0,
+      "weakCrypto": 0,
+      "findingsTotal": 3,
+      "sevCounts": {
+        "critical": 0,
+        "high": 1,
+        "medium": 1,
+        "low": 1,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-SC-UNICODE-001": 1,
+        "BT-POSTMSG-001": 1,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 0
+    },
+    {
+      "repo": "jgraph/drawio-desktop",
+      "tag": "v33.0.9",
+      "asset": "draw.io-33.0.9-windows.zip",
+      "asarBytes": 83585280,
+      "asarSha256": "b4ace047e2c284714487d74e7d6c4b5f3632a8e4069d1facb92a2ccd9ecda6c1",
+      "wallMs": 923.02,
+      "jsParsed": 662,
+      "parseErrors": 0,
+      "bundlers": [],
+      "components": 45,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 58,
+      "aiProviderHosts": 3,
+      "mcpHosts": 0,
+      "ipcChannels": 29,
+      "cryptoAssets": 1,
+      "weakCrypto": 0,
+      "findingsTotal": 18,
+      "sevCounts": {
+        "critical": 0,
+        "high": 1,
+        "medium": 16,
+        "low": 1,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-SC-UNICODE-001": 1,
+        "BT-IPC-001": 12,
+        "BT-POSTMSG-001": 4,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 0
+    },
+    {
+      "repo": "RocketChat/Rocket.Chat.Electron",
+      "tag": "4.20.0",
+      "asset": "rocketchat-4.20.0-linux-x64.tar.gz",
+      "asarBytes": 108378318,
+      "asarSha256": "1628c155f24307a0419fecd653d0b024aa5c496afe8ddd3bb512ba17b146eb66",
+      "wallMs": 301.44,
+      "jsParsed": 3319,
+      "parseErrors": 23,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 436,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 22,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 71,
+      "cryptoAssets": 11,
+      "weakCrypto": 9,
+      "findingsTotal": 556,
+      "sevCounts": {
+        "critical": 6,
+        "high": 11,
+        "medium": 19,
+        "low": 520,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-ELECTRON-001": 6,
+        "BT-CRYPTO-001": 9,
+        "BT-CVE-001": 2,
+        "BT-ELECTRON-002": 6,
+        "BT-IPC-001": 5,
+        "BT-POSTMSG-001": 8,
+        "BT-MAP-001": 519,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 909
+    },
+    {
+      "repo": "bitwarden/clients",
+      "tag": "desktop-v2026.11.2",
+      "asset": "oss-bitwarden_2026.11.2_x64.tar.gz",
+      "asarBytes": 96905991,
+      "asarSha256": "a1731d191cfad7f765656c2a9a983c883572298eaa9537ee790a97871e3046c9",
+      "wallMs": 464.97,
+      "jsParsed": 102,
+      "parseErrors": 19,
+      "bundlers": [
+        "webpack"
+      ],
+      "components": 42,
+      "nativeBinaries": 4,
+      "unsignedNative": 0,
+      "endpoints": 1,
+      "externalServices": 48,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 91,
+      "cryptoAssets": 15,
+      "weakCrypto": 0,
+      "findingsTotal": 52,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 40,
+        "low": 12,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-IPC-001": 33,
+        "BT-POSTMSG-001": 7,
+        "BT-CRYPTO-001": 4,
+        "BT-MAP-001": 7,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 7
+    },
+    {
+      "repo": "Eugeny/tabby",
+      "tag": "v1.0.238",
+      "asset": "tabby-1.0.238-linux-x64.tar.gz",
+      "asarBytes": 30921827,
+      "asarSha256": "bfe035af8a7d2465b773a3c376d2f9716412f45263c27c008019cbe592b17bb4",
+      "wallMs": 197.73,
+      "jsParsed": 2405,
+      "parseErrors": 2,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 512,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 19,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 26,
+      "cryptoAssets": 13,
+      "weakCrypto": 4,
+      "findingsTotal": 26,
+      "sevCounts": {
+        "critical": 0,
+        "high": 2,
+        "medium": 17,
+        "low": 7,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 5,
+        "BT-IPC-001": 11,
+        "BT-POSTMSG-001": 1,
+        "BT-SC-CREDREAD-001": 2,
+        "BT-SC-ENVDUMP-001": 7
+      },
+      "warningsCount": 0
+    },
+    {
+      "repo": "toeverything/AFFiNE",
+      "tag": "v0.27.4",
+      "asset": "affine-0.27.4-stable-linux-x64.zip",
+      "asarBytes": 118820869,
+      "asarSha256": "1243309e10275f76f311d4b0aaaa4308cc86fc331f32c24160b2a25c2c7755aa",
+      "wallMs": 578.14,
+      "jsParsed": 1401,
+      "parseErrors": 1,
+      "bundlers": [],
+      "components": 65,
+      "nativeBinaries": 1,
+      "unsignedNative": 0,
+      "endpoints": 17,
+      "externalServices": 32,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 17,
+      "cryptoAssets": 16,
+      "weakCrypto": 0,
+      "findingsTotal": 16,
+      "sevCounts": {
+        "critical": 0,
+        "high": 2,
+        "medium": 9,
+        "low": 5,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-SC-UNICODE-001": 2,
+        "BT-POSTMSG-001": 9,
+        "BT-SC-ENVDUMP-001": 5
+      },
+      "warningsCount": 0
+    }
+  ]
+}

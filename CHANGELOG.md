@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0] - 2026-12-25
+
+- **EU CRA technical readiness export (`--format cra`):** emits a sober Annex I, Part I / Part II (1) engineering evidence Markdown snapshot (SBOM coverage, offline CVE matches, CBOM weak/PQC assets, native binary signature headers, AI/MCP egress, explicit non-certification disclaimer).
+- **Real Electron `app.asar` corpus (`n=11`, `630.99 MiB`, `13,968` JS in `3.86 s` = `163.3 MiB/s`):** scanned official releases of `bitwarden/clients`, `triliumnext/Trilium`, `mattermost/desktop`, `RocketChat/Rocket.Chat.Electron`, `toeverything/AFFiNE`, `jgraph/drawio-desktop`, `Eugeny/tabby`, `sindresorhus/caprine`, `gitify-app/gitify`, `SpacingBat3/WebCord`, and `electron/fiddle` (combined `94` artifacts, `1.26 GiB`, `24,922` JS files, `0` crashes).
+- **False-positive fixes from Electron dogfooding:**
+  - `bt-core::redact`: tightened bare `sk-` OpenAI/Anthropic key regex to `>= 40` alphanumeric chars (`>= 32` after `sk-proj-`/`sk-ant-`), eliminating `sk-SK-*` locale-chunk false positives on `triliumnext/Trilium`.
+  - `bt-js::analyzer`: narrowed `createCipher` to `*.crypto.createCipher` or 2-arg `createCipher("<alg>", pw)`, eliminating 3-arg local helper false positives on `bitwarden/clients` (`0` critical / `0` high).
+- **Unix CLI hygiene & fuzz verification:** handled `ErrorKind::BrokenPipe` gracefully on stdout (`bundletrace demo | head` exits `0` without panicking); completed `50,000` `proptest` fuzz executions (`10,000` per target across `asar`, `crx`/ZIP, `native`, `har`, and `oxc` JS analyzer) with `0` panics.
+- **Distribution:** synced `h4-labs/homebrew-tap` (Linux x86_64) and `h4-labs/scoop-bucket` (Windows x64) with published `v0.2.0` checksums; updated `build_corpus_site.py` with the `Electron ASAR` tab.
+
 ## [0.2.0] - 2026-12-25
 
 - **Closure-aware intra-procedural taint:** preserves outer taint into nested closures while respecting parameter shadowing, clean re-declarations, and common sanitizer calls (`sanitize`, `escapeHtml`, `encodeURIComponent`, `basename`, `parseInt`, `Number`, `Boolean`).

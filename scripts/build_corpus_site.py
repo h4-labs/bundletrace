@@ -15,14 +15,16 @@ def main() -> int:
     ap.add_argument("--corpus-csv", default="docs/corpus_2026-12.csv.gz")
     ap.add_argument("--diff-json", default="")
     ap.add_argument("--bench-json", default="")
+    ap.add_argument("--electron-json", default="")
     ap.add_argument("--site-dir", default="docs/site")
     args = ap.parse_args()
 
     data = json.load(open(args.corpus_json, "r", encoding="utf-8"))
     diff_data = json.load(open(args.diff_json, "r", encoding="utf-8")) if args.diff_json and os.path.exists(args.diff_json) else None
     bench_data = json.load(open(args.bench_json, "r", encoding="utf-8")) if args.bench_json and os.path.exists(args.bench_json) else None
+    electron_data = json.load(open(args.electron_json, "r", encoding="utf-8")) if args.electron_json and os.path.exists(args.electron_json) else None
     embedded = (
-        json.dumps({"corpus": data, "diff": diff_data, "bench": bench_data})
+        json.dumps({"corpus": data, "diff": diff_data, "bench": bench_data, "electron": electron_data})
         .replace("</", "<\\/")
         .replace("<!--", "<\\!--")
     )
@@ -88,6 +90,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
 <div class="kpis" id="kpis"></div>
 <div class="tabs">
   <button class="chip active" data-tab="corpus">Corpus Explorer</button>
+  <button class="chip" data-tab="electron" id="tab-electron-btn">Electron ASAR</button>
   <button class="chip" data-tab="diff" id="tab-diff-btn">Cross-Version Drift</button>
   <button class="chip" data-tab="bench" id="tab-bench-btn">Benchmarks</button>
 </div>
@@ -113,6 +116,12 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
     <table id="tbl"></table>
   </div>
 </div>
+<div id="view-electron" class="hidden">
+  <div class="card">
+    <h2 id="electron-title">Public OSS Electron app.asar Corpus</h2>
+    <table id="electron-tbl"></table>
+  </div>
+</div>
 <div id="view-diff" class="hidden">
   <div class="card">
     <h2>Consecutive Release Drift (Open VSX Extensions)</h2>
@@ -136,6 +145,7 @@ const ROOT = __DATA__;
 const D = ROOT.corpus || {};
 const DF = ROOT.diff;
 const BM = ROOT.bench;
+const EL = ROOT.electron;
 let eco = "all";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmt(n){return Number(n||0).toLocaleString("en-US");}
@@ -190,6 +200,18 @@ function init(){
 
   renderTable();
 
+  if (EL && (EL.apps||[]).length) {
+    const et = EL.totals || {};
+    document.getElementById("electron-title").textContent =
+      `Public OSS Electron app.asar Corpus (${EL.appsScanned} apps · ${et.asarMiB} MiB · ${fmt(et.jsParsed)} JS in ${(et.wallMsSum/1000).toFixed(2)}s · ${fmt(et.ipcChannels)} IPC channels)`;
+    document.getElementById("electron-tbl").innerHTML =
+      "<thead><tr><th>Repository</th><th>Tag</th><th class='num'>ASAR</th><th class='num'>ms</th><th class='num'>JS</th><th class='num'>IPC</th><th class='num'>Hosts</th><th class='num'>Bin</th><th class='num'>Maps</th><th class='num'>Crit / High</th></tr></thead><tbody>" +
+      EL.apps.map(a => `<tr><td><code>${esc(a.repo)}</code></td><td><code>${esc(a.tag)}</code></td><td class='num'>${(a.asarBytes/1048576).toFixed(1)}M</td><td class='num'>${fmt(Math.round(a.wallMs))}</td><td class='num'>${fmt(a.jsParsed)}</td><td class='num'>${fmt(a.ipcChannels)}</td><td class='num'>${fmt(a.externalServices)}</td><td class='num'>${fmt(a.nativeBinaries)}</td><td class='num'>${fmt((a.ruleCounts||{})["BT-MAP-001"]||0)}</td><td class='num'>${a.sevCounts.critical} / ${a.sevCounts.high}</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("tab-electron-btn").classList.add("hidden");
+  }
+
   if (DF && (DF.diffs||[]).length) {
     document.getElementById("diff-tbl").innerHTML =
       "<thead><tr><th>Extension</th><th>Transition</th><th class='num'>Hosts +/-</th><th class='num'>Endpoints +/-</th><th class='num'>Comp +/~</th><th class='num'>Perms +</th><th class='num'>Findings +/-</th></tr></thead><tbody>" +
@@ -219,7 +241,7 @@ function init(){
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["corpus","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
+    ["corpus","electron","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
   }));
 }
 init();
@@ -232,7 +254,7 @@ init();
     out_html = os.path.join(args.site_dir, "index.html")
     with open(out_html, "w", encoding="utf-8") as fh:
         fh.write(html)
-    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json):
+    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json, args.electron_json):
         if src and os.path.exists(src):
             shutil.copy2(src, os.path.join(args.site_dir, os.path.basename(src)))
     print(f"wrote {out_html}")
