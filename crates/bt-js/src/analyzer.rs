@@ -17,6 +17,8 @@ use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::scope::ScopeFlags;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use crate::ai_surface::scan_ai_and_mcp_surface;
+use crate::bundler::{detect_bundlers, detect_inlined_deps};
 use crate::hints::{classify_crypto_algo, extract_banner_components, inspect_webmcp_description};
 use crate::unicode::scan_hidden_unicode;
 
@@ -28,6 +30,7 @@ pub struct JsFileResult {
     pub server_actions: Vec<ServerActionRecord>,
     pub crypto_assets: Vec<CryptoAsset>,
     pub components: Vec<ComponentRecord>,
+    pub bundlers: Vec<String>,
     pub findings: Vec<Finding>,
     pub raw_urls: Vec<(String, String, String, u32, u32)>, // (host, scheme, path, line, col)
     pub parse_error: bool,
@@ -424,6 +427,22 @@ impl<'s> FileAnalyzer<'s> {
                 .or_else(|| self.find_taint_in_expr(&b.right)),
             Expression::CallExpression(c) => {
                 let callee = self.callee_chain(&c.callee).unwrap_or_default();
+                let tail = callee.rsplit('.').next().unwrap_or(&callee);
+                // Sanitizer recognition suppresses high-signal taint false positives.
+                if matches!(
+                    tail,
+                    "sanitize"
+                        | "escapeHtml"
+                        | "escape"
+                        | "encodeURIComponent"
+                        | "basename"
+                        | "parseInt"
+                        | "parseFloat"
+                        | "Number"
+                        | "Boolean"
+                ) {
+                    return None;
+                }
                 if callee.ends_with(".get") && callee.contains("searchParams") {
                     return Some(TaintInfo {
                         origin: callee.clone(),
@@ -830,12 +849,15 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
         if let (oxc_ast::ast::BindingPattern::BindingIdentifier(id), Some(init)) =
             (&it.id, &it.init)
         {
+            let name = id.name.to_string();
             if let Some(mut ti) = self.find_taint_in_expr(init) {
-                let name = id.name.to_string();
                 if ti.chain.len() < 8 {
                     ti.chain.push(name.clone());
                 }
                 self.tainted_names.insert(name, ti);
+            } else {
+                // Re-declaration with clean/sanitized value kills outer taint on this name.
+                self.tainted_names.remove(&name);
             }
         }
         oxc_ast_visit::walk::walk_variable_declarator(self, it);
@@ -1487,20 +1509,37 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
     }
 
     fn visit_function(&mut self, it: &Function<'a>, flags: ScopeFlags) {
-        // Isolate intra-procedural taint per function scope so minified variable names
-        // (t, n, r, e, i) never collide across unrelated functions in a bundle.
-        let saved = std::mem::take(&mut self.tainted_names);
+        // Isolate top-level/sibling functions so minified names (t, n, r, e) never leak across bundles.
+        // Inside an active IPC/postMessage callback, propagate outer taint into closures while shadowing
+        // any parameter names redeclared by the inner function.
+        let saved = self.tainted_names.clone();
         if let Some(seeded) = self.pending_seeded_taint.take() {
             self.tainted_names = seeded;
+        } else if self.taint_depth > 0 {
+            for p in &it.params.items {
+                if let oxc_ast::ast::BindingPattern::BindingIdentifier(id) = &p.pattern {
+                    self.tainted_names.remove(id.name.as_str());
+                }
+            }
+        } else {
+            self.tainted_names.clear();
         }
         oxc_ast_visit::walk::walk_function(self, it, flags);
         self.tainted_names = saved;
     }
 
     fn visit_arrow_function_expression(&mut self, it: &ArrowFunctionExpression<'a>) {
-        let saved = std::mem::take(&mut self.tainted_names);
+        let saved = self.tainted_names.clone();
         if let Some(seeded) = self.pending_seeded_taint.take() {
             self.tainted_names = seeded;
+        } else if self.taint_depth > 0 {
+            for p in &it.params.items {
+                if let oxc_ast::ast::BindingPattern::BindingIdentifier(id) = &p.pattern {
+                    self.tainted_names.remove(id.name.as_str());
+                }
+            }
+        } else {
+            self.tainted_names.clear();
         }
         oxc_ast_visit::walk::walk_arrow_function_expression(self, it);
         self.tainted_names = saved;
@@ -1565,6 +1604,12 @@ fn extract_callback_param_names(expr: &Expression<'_>) -> Vec<String> {
 pub fn analyze_js_source(file: &str, source: &str, max_findings: usize) -> JsFileResult {
     let mut out_unicode = scan_hidden_unicode(source, file, max_findings.min(32));
     let banners = extract_banner_components(source, file);
+    let inlined = detect_inlined_deps(source, file);
+    let bundlers: Vec<String> = detect_bundlers(source)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let mut ai_findings = scan_ai_and_mcp_surface(source, file);
 
     let allocator = Allocator::default();
     let source_type = SourceType::from_path(file)
@@ -1581,7 +1626,10 @@ pub fn analyze_js_source(file: &str, source: &str, max_findings: usize) -> JsFil
     let mut analyzer = FileAnalyzer::new(file, source, max_findings);
     analyzer.out.parse_error = !parsed.diagnostics.is_empty();
     analyzer.out.components.extend(banners);
+    analyzer.out.components.extend(inlined);
+    analyzer.out.bundlers = bundlers;
     analyzer.out.findings.append(&mut out_unicode);
+    analyzer.out.findings.append(&mut ai_findings);
     analyzer.visit_program(&parsed.program);
 
     // Deduplicate identical endpoints discovered within the same file.
@@ -1676,6 +1724,38 @@ const hidden = "ok{bidi}evil{vs_run}";
         // Verify zero raw token leakage!
         let dump = serde_json::to_string(&res.findings).unwrap();
         assert!(!dump.contains(&fake_gh));
+    }
+
+    #[test]
+    fn handles_closure_propagation_shadowing_and_sanitizers() {
+        let js = r#"
+ipcMain.handle("closure-exec", (event, cmd) => {
+  return Promise.resolve().then(() => child_process.exec(cmd));
+});
+ipcMain.handle("shadowed-exec", (event, cmd) => {
+  return ["ok"].map((cmd) => child_process.exec(cmd));
+});
+window.addEventListener("message", (evt) => {
+  const clean = DOMPurify.sanitize(evt.data);
+  el.innerHTML = clean;
+});
+"#;
+        let res = analyze_js_source("taint.js", js, 100);
+        let exec_hits: Vec<_> = res
+            .findings
+            .iter()
+            .filter(|f| f.rule_id == "BT-TAINT-EXEC-001")
+            .collect();
+        assert_eq!(
+            exec_hits.len(),
+            1,
+            "expected closure catch without shadowed FP: {exec_hits:?}"
+        );
+        assert!(exec_hits[0].snippet.contains("closure-exec"));
+        assert!(
+            !res.findings.iter().any(|f| f.rule_id == "BT-TAINT-XSS-001"),
+            "sanitizer DOMPurify.sanitize must suppress XSS taint"
+        );
     }
 
     proptest! {

@@ -135,6 +135,25 @@ pub fn classify_service_host(host: &str) -> &'static str {
     if h.contains("mcp.") || h.contains("modelcontext") {
         return "mcp";
     }
+    if matches!(
+        h.as_str(),
+        "api.openai.com"
+            | "api.anthropic.com"
+            | "generativelanguage.googleapis.com"
+            | "openrouter.ai"
+            | "api.groq.com"
+            | "api.deepseek.com"
+            | "api.mistral.ai"
+            | "api.cohere.ai"
+            | "api.together.xyz"
+            | "api.fireworks.ai"
+            | "api.perplexity.ai"
+            | "api.x.ai"
+    ) || h.contains("bedrock-runtime.")
+        || h.ends_with(".openai.azure.com")
+    {
+        return "ai-provider";
+    }
     if h.contains("sentry.io")
         || h.contains("datadoghq.")
         || h.contains("segment.io")

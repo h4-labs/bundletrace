@@ -313,6 +313,10 @@ pub struct ScanReport {
     pub server_actions: Vec<ServerActionRecord>,
     pub crypto_assets: Vec<CryptoAsset>,
     pub external_services: Vec<ExternalService>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bundlers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub native_binaries: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extension: Option<ExtensionMetadata>,
     pub findings: Vec<Finding>,
