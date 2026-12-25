@@ -174,6 +174,7 @@ function init(){
     document.getElementById("electron-title").textContent =
       `Public OSS Electron app.asar Corpus (${EL.appsScanned} apps · ${et.asarMiB} MiB · ${fmt(et.jsParsed)} JS in ${(et.wallMsSum/1000).toFixed(2)}s · ${fmt(et.ipcChannels)} IPC channels)`;
     document.getElementById("electron-tbl").innerHTML =
+      "<colgroup><col style='width:27%'><col style='width:15%'><col style='width:8%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:6%'><col style='width:7%'><col style='width:9%'></colgroup>" +
       "<thead><tr><th>Repository</th><th>Tag</th><th class='num'>ASAR</th><th class='num'>ms</th><th class='num'>JS</th><th class='num'>IPC</th><th class='num'>Hosts</th><th class='num'>Bin</th><th class='num'>Maps</th><th class='num'>Crit / High</th></tr></thead><tbody>" +
       EL.apps.map(a => `<tr><td><code>${esc(a.repo)}</code></td><td><code>${esc(a.tag)}</code></td><td class='num'>${(a.asarBytes/1048576).toFixed(1)}M</td><td class='num'>${fmt(Math.round(a.wallMs))}</td><td class='num'>${fmt(a.jsParsed)}</td><td class='num'>${fmt(a.ipcChannels)}</td><td class='num'>${fmt(a.externalServices)}</td><td class='num'>${fmt(a.nativeBinaries)}</td><td class='num'>${fmt((a.ruleCounts||{})["BT-MAP-001"]||0)}</td><td class='num'>${a.sevCounts.critical} / ${a.sevCounts.high}</td></tr>`).join("") +
       "</tbody>";
@@ -183,6 +184,7 @@ function init(){
 
   if (DF && (DF.diffs||[]).length) {
     document.getElementById("diff-tbl").innerHTML =
+      "<colgroup><col style='width:26%'><col style='width:22%'><col style='width:11%'><col style='width:11%'><col style='width:10%'><col style='width:9%'><col style='width:11%'></colgroup>" +
       "<thead><tr><th>Extension</th><th>Transition</th><th class='num'>Hosts +/-</th><th class='num'>Endpoints +/-</th><th class='num'>Comp +/~</th><th class='num'>Perms +</th><th class='num'>Findings +/-</th></tr></thead><tbody>" +
       DF.diffs.map(r => `<tr><td><code>${esc(r.extension)}</code></td><td><code>${esc(r.beforeVersion)} -> ${esc(r.afterVersion)}</code></td><td class='num'>+${r.servicesAdded.length} / -${r.servicesRemoved.length}</td><td class='num'>+${r.endpointsAdded} / -${r.endpointsRemoved}</td><td class='num'>+${r.componentsAdded} / ~${r.componentsUpdated}</td><td class='num'>${r.permissionsAdded.length}</td><td class='num'>+${r.findingsNew} / -${r.findingsResolved}</td></tr>`).join("") +
       "</tbody>";
@@ -195,6 +197,7 @@ function init(){
       document.getElementById("bench-title").textContent = `Reproducible Throughput Benchmark (${BM.results[0].runs} Runs Median · ${BM.cpu})`;
     }
     document.getElementById("bench-tbl").innerHTML =
+      "<colgroup><col style='width:34%'><col style='width:13%'><col style='width:18%'><col style='width:13%'><col style='width:22%'></colgroup>" +
       "<thead><tr><th>Artifact</th><th class='num'>Size (MiB)</th><th class='num'>bundletrace median (ms)</th><th class='num'>MiB/s</th><th class='num'>Python 2-regex baseline (ms)</th></tr></thead><tbody>" +
       BM.results.map(r => `<tr><td><code>${esc(r.artifact)}</code></td><td class='num'>${r.sizeMiB}</td><td class='num'>${r.bundletraceMedianMs}</td><td class='num'>${r.bundletraceThroughputMiBs}</td><td class='num'>${r.pythonRegexMedianMs}</td></tr>`).join("") +
       "</tbody>";
