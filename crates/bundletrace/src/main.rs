@@ -8,7 +8,7 @@ use bt_core::{
 use bt_diff::{diff_reports, reconcile_surfaces};
 use bt_emit::{
     emit_cli_mcp_contract, emit_cra_markdown, emit_cyclonedx_1_7, emit_diff_html,
-    emit_diff_markdown, emit_html, emit_markdown, emit_openapi_3_1, emit_sarif_2_1,
+    emit_diff_markdown, emit_html, emit_markdown, emit_openapi_3_1, emit_sarif_2_1, emit_spdx_2_3,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
 use bt_ingest::{
@@ -47,6 +47,7 @@ enum OutputFormat {
     Markdown,
     Html,
     Cra,
+    Spdx,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -570,6 +571,7 @@ fn render_report(report: &ScanReport, format: OutputFormat, tlp: &str) -> Result
         OutputFormat::Markdown => Ok(emit_markdown(report)),
         OutputFormat::Html => Ok(emit_html(report)),
         OutputFormat::Cra => Ok(emit_cra_markdown(report)),
+        OutputFormat::Spdx => Ok(serde_json::to_string_pretty(&emit_spdx_2_3(report))?),
     }
 }
 

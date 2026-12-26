@@ -26,57 +26,8 @@ fn license_choice_entry(raw: &str) -> Value {
         return json!({"expression": trimmed});
     }
     let clean = trimmed.trim_matches(['(', ')']);
-    if matches!(
-        clean,
-        "MIT"
-            | "ISC"
-            | "Apache-2.0"
-            | "BSD-2-Clause"
-            | "BSD-3-Clause"
-            | "BSD-3-Clause-Clear"
-            | "0BSD"
-            | "Unlicense"
-            | "CC0-1.0"
-            | "CC-BY-3.0"
-            | "CC-BY-4.0"
-            | "MPL-2.0"
-            | "EPL-1.0"
-            | "EPL-2.0"
-            | "GPL-2.0-only"
-            | "GPL-2.0-or-later"
-            | "GPL-3.0-only"
-            | "GPL-3.0-or-later"
-            | "LGPL-2.1-only"
-            | "LGPL-2.1-or-later"
-            | "LGPL-3.0-only"
-            | "LGPL-3.0-or-later"
-            | "AGPL-3.0-only"
-            | "AGPL-3.0-or-later"
-            | "Python-2.0"
-            | "BlueOak-1.0.0"
-            | "Zlib"
-            | "WTFPL"
-            | "Artistic-2.0"
-            | "OPENSSL"
-            | "OpenSSL"
-            | "MIT-0"
-            | "PostgreSQL"
-            | "JSON"
-            | "PSF-2.0"
-            | "UPL-1.0"
-            | "Unicode-DFS-2016"
-            | "Unicode-3.0"
-            | "AFL-2.1"
-            | "AFL-3.0"
-            | "BSL-1.0"
-            | "CURL"
-            | "curl"
-            | "ICU"
-            | "MITNFA"
-            | "NCSA"
-            | "OFL-1.1"
-    ) {
-        json!({"license": {"id": clean}})
+    if crate::spdx::is_valid_spdx_simple(clean) || clean.eq_ignore_ascii_case("curl") {
+        json!({"license": {"id": if clean.eq_ignore_ascii_case("curl") { "curl" } else { clean }}})
     } else {
         json!({"license": {"name": trimmed}})
     }

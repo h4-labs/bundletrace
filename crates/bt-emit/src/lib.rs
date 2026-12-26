@@ -6,6 +6,7 @@ pub mod html;
 pub mod markdown;
 pub mod openapi;
 pub mod sarif;
+pub mod spdx;
 
 pub use contract::emit_cli_mcp_contract;
 pub use cra::emit_cra_markdown;
@@ -15,6 +16,7 @@ pub use html::emit_html;
 pub use markdown::{emit_diff_markdown, emit_markdown};
 pub use openapi::emit_openapi_3_1;
 pub use sarif::emit_sarif_2_1;
+pub use spdx::emit_spdx_2_3;
 
 #[cfg(test)]
 mod tests {
@@ -150,5 +152,10 @@ mod tests {
         let cra = emit_cra_markdown(&r);
         assert!(cra.contains("EU CRA Technical Readiness Evidence Snapshot"));
         assert!(cra.contains("does not constitute legal certification"));
+
+        let spdx = emit_spdx_2_3(&r);
+        assert_eq!(spdx["spdxVersion"], "SPDX-2.3");
+        assert_eq!(spdx["dataLicense"], "CC0-1.0");
+        assert_eq!(spdx["packages"].as_array().unwrap().len(), 2);
     }
 }
