@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.0] - 2026-12-26
+
+- **Cross-file Electron IPC bridge pairing (`bt-js::ipc_graph`, `BT-IPC-003`):** pairs renderer/preload callers (`ipcRenderer.invoke`/`send`/`sendSync`) with main-process handlers (`ipcMain.handle`/`on`) across all modules in an `app.asar`, cross-links intra-procedural `BT-TAINT-*` chains seeded from `ipc:<channel>(...)`, and gates `BT-IPC-003` on payload-bearing handlers (`callback_param_count >= 2`, counting destructured params) or taint confirmation (clearing zero-argument hardcoded URL hits in `electron/fiddle` and `ytmdesktop`).
+- **SARIF 2.1.0 `relatedLocations` + HTML/Markdown bridge tables:** `BT-IPC-003` findings now attach SARIF `relatedLocations` pointing from `main` handlers directly to matched renderer/preload callers (validated `0` errors vs `sarif-schema-2.1.0.json`).
+- **Unified `v0.7.0` 113-artifact sweep (`18.05 s` total = `165.9 MiB/s`, `0` crashes):** re-scanned all `68` `.vsix` + `15` web bundles (`8.72 s`), `22` Electron `app.asar` (`8.99 s`, `256.7 MiB/s`, `464` bridges / `163` paired / `7` `BT-IPC-003`), and `8` browser extensions (`0.33 s`). Added `scripts/bench_electron.py` (`CherryHQ/cherry-studio` `232.9 MiB`: `547.5 ms` vs `1,057.6 ms` Python ASAR+regex = `1.93×`; `usebruno/bruno` `234.3 MiB`: `474.8 ms` vs `652.3 ms` = `1.37×`; `RocketChat` `103.4 MiB`: `296.8 ms` vs `319.3 ms` = `1.08×`). Added `IPC Bridges` tab (7th tab) and Electron benchmark table to `docs/site`.
+
 ## [0.6.0] - 2026-12-26
 
 - **4.5× real-world speedup with zero semantic drift (`bt-core`, `bt-js`):** added `O(log L)` `LineIndex` (`offset -> (line, col)`), single-pass `RegexSet` secret prefilter in `detect_secret`, `str::is_ascii()` fast-path in `scan_hidden_unicode`, and removed the unused `oxc_semantic` pass. Verified exact full-JSON equality across `saoudrizwan.claude-dev` (`3,770.4 ms -> 834.6 ms` 5-run median, `4.5×`), `rooveterinaryinc.roo-cline` (`2,319.2 ms -> 711.5 ms`), `eamodio.gitlens` (`305.5 ms -> 190.0 ms`, faster than naive Python byte-regex `191.8 ms`), `ms-python.python` (`148.3 ms -> 120.8 ms`), and `ritwickdey.liveserver` (`135.3 ms -> 120.9 ms`). The 22-app Electron `app.asar` sweep dropped from `11.12 s` (`207.6 MiB/s`) to **`8.71 s` (`264.9 MiB/s`)**.
