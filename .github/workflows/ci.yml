@@ -46,12 +46,30 @@ jobs:
           mkdir -p smoke_out
           cargo run --quiet --bin bundletrace -- scan tests/fixtures/sample-app --har tests/fixtures/sample.har --openapi tests/fixtures/openapi.yaml --format json --out smoke_out/report.json --log-format json --log-level info
           cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format cyclonedx --out smoke_out/bom.cdx.json
+          cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format spdx --out smoke_out/sbom.spdx.json
           cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format openapi --out smoke_out/openapi.json
           cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format contract --out smoke_out/contract.json
           cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format sarif --out smoke_out/report.sarif
           cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format html --out smoke_out/report.html
+          cargo run --quiet --bin bundletrace -- export smoke_out/report.json --format cra --out smoke_out/cra.md
           cargo run --quiet --bin bundletrace -- diff smoke_out/report.json smoke_out/report.json --format markdown --out smoke_out/diff.md
           python3 -c "import json; d=json.load(open('smoke_out/bom.cdx.json')); assert d['specVersion']=='1.7'; assert d['bomFormat']=='CycloneDX'"
+          python3 -c "import json; d=json.load(open('smoke_out/sbom.spdx.json')); assert d['spdxVersion']=='SPDX-2.3'"
           python3 -c "import json; d=json.load(open('smoke_out/report.sarif')); assert d['version']=='2.1.0'"
           python3 -c "import json; d=json.load(open('smoke_out/openapi.json')); assert d['openapi']=='3.1.0'"
           python3 -c "import json; d=json.load(open('smoke_out/contract.json')); assert d['contractVersion']=='bundletrace.contract.v1'"
+          grep -q "2024/2847" smoke_out/cra.md
+      - name: Test npm launcher offline
+        run: node --test npm/cli.test.js
+      - name: Validate exports against official JSON Schemas
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv /tmp/bt-venv
+          /tmp/bt-venv/bin/pip install --quiet jsonschema referencing
+          /tmp/bt-venv/bin/python scripts/validate_schemas.py \
+            --schema-dir /tmp/bt-schemas \
+            --fetch \
+            --cyclonedx smoke_out/bom.cdx.json \
+            --spdx smoke_out/sbom.spdx.json \
+            --sarif smoke_out/report.sarif \
+            --openapi smoke_out/openapi.json
