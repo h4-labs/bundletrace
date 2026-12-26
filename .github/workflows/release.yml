@@ -50,37 +50,9 @@ jobs:
           name: release-${{ matrix.target }}
           path: dist/*
 
-  build-macos:
-    continue-on-error: true
-    timeout-minutes: 25
-    runs-on: macos-14
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-      - run: cargo build --release --locked --bin bundletrace --target ${{ matrix.target }}
-      - name: Package archive
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          mkdir -p dist
-          tar -czf "dist/bundletrace-${TAG}-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" bundletrace -C "${GITHUB_WORKSPACE}" LICENSE README.md
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.target }}
-          path: dist/*
-
   publish:
-    needs: [build-core, build-macos]
-    if: always() && needs.build-core.result == 'success'
+    needs: [build-core]
+    if: needs.build-core.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
