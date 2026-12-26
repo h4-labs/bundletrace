@@ -18,6 +18,7 @@ fn parse_semver3(raw: &str) -> Option<(u32, u32, u32)> {
 fn cve_finding(
     comp: &ComponentRecord,
     cve: &str,
+    cwe: &str,
     fixed: &str,
     summary: &str,
     sev: Severity,
@@ -31,7 +32,7 @@ fn cve_finding(
         severity: sev,
         confidence: comp.confidence,
         category: "known-cve".to_string(),
-        cwe: Some("CWE-502".to_string()),
+        cwe: Some(cwe.to_string()),
         owasp_api: None,
         file: comp.file.clone(),
         line: 1,
@@ -49,6 +50,11 @@ fn cve_finding(
 pub fn check_known_advisories(components: &[ComponentRecord]) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
+    let mut push_unique = |f: Finding| {
+        if seen.insert(f.fingerprint.clone()) {
+            out.push(f);
+        }
+    };
 
     for c in components {
         let Some(ver_raw) = c.version.as_deref() else {
@@ -71,20 +77,18 @@ pub fn check_known_advisories(components: &[ComponentRecord]) -> Vec<Finding> {
                 _ => None,
             };
             if let Some(fix) = fixed {
-                let f = cve_finding(
+                push_unique(cve_finding(
                     c,
                     "CVE-2025-55182",
+                    "CWE-502",
                     fix,
                     "React Server Components insecure deserialization (React2Shell).",
                     Severity::Critical,
-                );
-                if seen.insert(f.fingerprint.clone()) {
-                    out.push(f);
-                }
+                ));
             }
         }
 
-        // CVE-2025-55182 / CVE-2025-66478 — Next.js 15.x and 16.x stable branches
+        // CVE-2025-66478 — Next.js 15.x and 16.x stable branches bundling affected RSC
         if name == "next" {
             let fixed = match v {
                 (15, 0, p) if p <= 4 => Some("15.0.5"),
@@ -97,45 +101,145 @@ pub fn check_known_advisories(components: &[ComponentRecord]) -> Vec<Finding> {
                 _ => None,
             };
             if let Some(fix) = fixed {
-                let f = cve_finding(
+                push_unique(cve_finding(
                     c,
                     "CVE-2025-66478",
+                    "CWE-502",
                     fix,
                     "Next.js App Router bundles affected React Server Components Flight protocol (see CVE-2025-55182).",
                     Severity::Critical,
-                );
-                if seen.insert(f.fingerprint.clone()) {
-                    out.push(f);
-                }
+                ));
             }
         }
 
         // CVE-2021-23337 — lodash < 4.17.21 command injection via template()
         if name == "lodash" && v < (4, 17, 21) {
-            let f = cve_finding(
+            push_unique(cve_finding(
                 c,
                 "CVE-2021-23337",
+                "CWE-94",
                 "4.17.21",
                 "lodash template() command injection vulnerability.",
                 Severity::High,
-            );
-            if seen.insert(f.fingerprint.clone()) {
-                out.push(f);
-            }
+            ));
         }
 
         // CVE-2024-39338 — axios 1.3.2..1.7.3 SSRF via protocol-relative URLs
         if name == "axios" && ((1, 3, 2)..(1, 7, 4)).contains(&v) {
-            let f = cve_finding(
+            push_unique(cve_finding(
                 c,
                 "CVE-2024-39338",
+                "CWE-918",
                 "1.7.4",
                 "axios SSRF when passing protocol-relative URLs with baseURL.",
                 Severity::High,
-            );
-            if seen.insert(f.fingerprint.clone()) {
-                out.push(f);
+            ));
+        }
+
+        // CVE-2025-27152 — axios < 0.30.0 or 1.0.0..1.8.1 SSRF/credential leak via absolute URLs
+        if name == "axios" {
+            let fixed = if v < (0, 30, 0) {
+                Some("0.30.0")
+            } else if ((1, 0, 0)..(1, 8, 2)).contains(&v) {
+                Some("1.8.2")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_unique(cve_finding(
+                    c,
+                    "CVE-2025-27152",
+                    "CWE-918",
+                    fix,
+                    "axios SSRF and potential credential leakage when absolute URLs override baseURL.",
+                    Severity::High,
+                ));
             }
+        }
+
+        // CVE-2024-21538 — cross-spawn < 6.0.6 or 7.0.0..7.0.4 ReDoS
+        if name == "cross-spawn" {
+            let fixed = if v < (6, 0, 6) {
+                Some("6.0.6")
+            } else if ((7, 0, 0)..(7, 0, 5)).contains(&v) {
+                Some("7.0.5")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_unique(cve_finding(
+                    c,
+                    "CVE-2024-21538",
+                    "CWE-1333",
+                    fix,
+                    "cross-spawn regular expression denial of service (ReDoS).",
+                    Severity::High,
+                ));
+            }
+        }
+
+        // CVE-2024-37890 — ws DoS on excessive HTTP headers
+        if name == "ws" {
+            let fixed = if v < (5, 2, 4) {
+                Some("5.2.4")
+            } else if ((6, 0, 0)..(6, 2, 3)).contains(&v) {
+                Some("6.2.3")
+            } else if ((7, 0, 0)..(7, 5, 10)).contains(&v) {
+                Some("7.5.10")
+            } else if ((8, 0, 0)..(8, 17, 1)).contains(&v) {
+                Some("8.17.1")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_unique(cve_finding(
+                    c,
+                    "CVE-2024-37890",
+                    "CWE-400",
+                    fix,
+                    "ws DoS when handling a request with many HTTP headers.",
+                    Severity::High,
+                ));
+            }
+        }
+
+        // CVE-2024-45296 — path-to-regexp ReDoS (GHSA-9wv6-86v2-598j)
+        if name == "path-to-regexp" {
+            let fixed = if v < (0, 1, 10) {
+                Some("0.1.10")
+            } else if ((0, 2, 0)..(1, 9, 0)).contains(&v) {
+                Some("1.9.0")
+            } else if ((2, 0, 0)..(3, 3, 0)).contains(&v) {
+                Some("3.3.0")
+            } else if ((4, 0, 0)..(6, 3, 0)).contains(&v) {
+                Some("6.3.0")
+            } else if ((7, 0, 0)..(8, 0, 0)).contains(&v) {
+                Some("8.0.0")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_unique(cve_finding(
+                    c,
+                    "CVE-2024-45296",
+                    "CWE-1333",
+                    fix,
+                    "path-to-regexp ReDoS via multiple route parameters.",
+                    Severity::High,
+                ));
+            }
+        }
+
+        // CVE-2024-45590 — body-parser < 1.20.3 DoS with urlencoded enabled
+        if name == "body-parser" && v < (1, 20, 3) {
+            push_unique(cve_finding(
+                c,
+                "CVE-2024-45590",
+                "CWE-400",
+                "1.20.3",
+                "body-parser DoS via crafted URL-encoded payload.",
+                Severity::High,
+            ));
         }
     }
 
@@ -171,17 +275,51 @@ mod tests {
             comp("lodash", "4.17.20"),
             comp("lodash", "4.17.21"),
             comp("axios", "1.7.3"),
-            comp("axios", "1.7.4"),
+            comp("axios", "1.8.1"),
+            comp("axios", "1.8.2"),
+            comp("axios", "0.29.0"),
+            comp("axios", "0.30.0"),
+            comp("cross-spawn", "7.0.4"),
+            comp("cross-spawn", "7.0.5"),
+            comp("ws", "8.17.0"),
+            comp("ws", "8.17.1"),
+            comp("path-to-regexp", "6.2.2"),
+            comp("path-to-regexp", "6.3.0"),
+            comp("body-parser", "1.20.2"),
+            comp("body-parser", "1.20.3"),
         ];
         let hits = check_known_advisories(&comps);
-        assert_eq!(hits.len(), 4);
+        let titles: Vec<&str> = hits.iter().map(|h| h.title.as_str()).collect();
+        assert_eq!(hits.len(), 11, "titles={titles:?}");
         assert!(hits
             .iter()
-            .any(|h| h.title.contains("CVE-2025-55182") && h.title.contains("19.1.1")));
+            .any(|h| h.title.contains("CVE-2025-55182") && h.cwe.as_deref() == Some("CWE-502")));
         assert!(hits
             .iter()
             .any(|h| h.title.contains("CVE-2025-66478") && h.title.contains("15.5.6")));
-        assert!(hits.iter().any(|h| h.title.contains("CVE-2021-23337")));
-        assert!(hits.iter().any(|h| h.title.contains("CVE-2024-39338")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2021-23337") && h.cwe.as_deref() == Some("CWE-94")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2024-39338") && h.cwe.as_deref() == Some("CWE-918")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2025-27152") && h.title.contains("1.8.1")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2025-27152") && h.title.contains("0.29.0")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2024-21538") && h.cwe.as_deref() == Some("CWE-1333")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2024-37890") && h.cwe.as_deref() == Some("CWE-400")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2024-45296") && h.cwe.as_deref() == Some("CWE-1333")));
+        assert!(hits
+            .iter()
+            .any(|h| h.title.contains("CVE-2024-45590") && h.cwe.as_deref() == Some("CWE-400")));
     }
 }
