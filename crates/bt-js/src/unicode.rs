@@ -36,12 +36,15 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
     let mut vs_len = 0usize;
     let mut zw_start: Option<usize> = None;
     let mut zw_len = 0usize;
+    let mut in_emoji_flag = false;
+    let is_locale_data = file.contains("/locale-data/") || file.contains("intl-displaynames");
 
     let emit = |findings: &mut Vec<Finding>,
                 seen: &mut BTreeSet<&'static str>,
                 kind: &'static str,
                 title: &str,
                 sev: Severity,
+                conf: Confidence,
                 offset: usize,
                 snippet: String,
                 msg: String| {
@@ -55,7 +58,7 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
             rule_id: "BT-SC-UNICODE-001".to_string(),
             title: title.to_string(),
             severity: sev,
-            confidence: Confidence::High,
+            confidence: conf,
             category: "supply-chain".to_string(),
             cwe: Some("CWE-451".to_string()),
             owasp_api: None,
@@ -71,6 +74,7 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
     };
 
     for (offset, ch) in text.char_indices() {
+        let cp = ch as u32;
         if is_non_emoji_variation_selector(ch) {
             if vs_start.is_none() {
                 vs_start = Some(offset);
@@ -84,6 +88,7 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
                     "vs-run",
                     "Suspicious non-emoji Unicode variation-selector run",
                     Severity::High,
+                    Confidence::High,
                     start,
                     format!("variation-selector-run len={vs_len}"),
                     "Consecutive variation selectors can encode hidden loader payloads inside JS/TS source (GlassWorm technique).".to_string(),
@@ -105,6 +110,7 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
                     "zw-run",
                     "Consecutive zero-width Unicode run in script",
                     Severity::Medium,
+                    Confidence::High,
                     start,
                     format!("zero-width-run len={zw_len}"),
                     "Multiple consecutive zero-width characters may indicate hidden steganographic payloads.".to_string(),
@@ -113,14 +119,34 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
             zw_len = 0;
         }
 
+        // Standard RGI subdivision flag emoji sequences begin with U+1F3F4 and end with U+E007F.
+        if cp == 0x1F3F4 {
+            in_emoji_flag = true;
+            continue;
+        }
+        if in_emoji_flag {
+            if (0xE0020..=0xE007E).contains(&cp) {
+                continue;
+            }
+            in_emoji_flag = false;
+            if cp == 0xE007F {
+                continue;
+            }
+        }
+
         if let Some(kind) = is_high_risk_hidden_char(ch) {
-            let cp = ch as u32;
+            let (sev, conf) = if kind == "bidi-override" && is_locale_data {
+                (Severity::Low, Confidence::Heuristic)
+            } else {
+                (Severity::High, Confidence::High)
+            };
             emit(
                 &mut findings,
                 &mut seen_kinds,
                 kind,
                 "Hidden bidirectional or tag-plane Unicode character in code",
-                Severity::High,
+                sev,
+                conf,
                 offset,
                 format!("{kind} U+{cp:04X}"),
                 format!("High-risk invisible Unicode control ({kind}, U+{cp:04X}) found in script content."),
@@ -136,6 +162,7 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
                 "vs-run",
                 "Suspicious non-emoji Unicode variation-selector run",
                 Severity::High,
+                Confidence::High,
                 start,
                 format!("variation-selector-run len={vs_len}"),
                 "Consecutive variation selectors detected at end of file.".to_string(),
@@ -150,6 +177,7 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
                 "zw-run",
                 "Consecutive zero-width Unicode run in script",
                 Severity::Medium,
+                Confidence::High,
                 start,
                 format!("zero-width-run len={zw_len}"),
                 "Multiple consecutive zero-width characters detected at end of file.".to_string(),
@@ -158,4 +186,32 @@ pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<F
     }
 
     findings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skips_rgi_flag_emoji_tags_and_downgrades_cldr_locale_bidi() {
+        let england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}";
+        assert!(scan_hidden_unicode(england, "emojis.ts", 10).is_empty());
+
+        let smuggled = "const x = '\u{E0041}\u{E0042}\u{E0043}';";
+        let f = scan_hidden_unicode(smuggled, "app.js", 10);
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].severity, Severity::High);
+
+        let rtl = "const s = '\u{202E}abc';";
+        let fl = scan_hidden_unicode(
+            rtl,
+            "node_modules/@formatjs/intl-displaynames/locale-data/ff-Adlm.js",
+            10,
+        );
+        assert_eq!(fl.len(), 1);
+        assert_eq!(fl[0].severity, Severity::Low);
+        let fa = scan_hidden_unicode(rtl, "src/index.js", 10);
+        assert_eq!(fa.len(), 1);
+        assert_eq!(fa[0].severity, Severity::High);
+    }
 }
