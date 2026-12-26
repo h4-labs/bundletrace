@@ -14,6 +14,8 @@ import argparse
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 
 SCHEMAS = {
@@ -34,12 +36,23 @@ def ensure_schemas(schema_dir: str, fetch: bool) -> None:
             continue
         if not fetch:
             raise FileNotFoundError(f"Missing schema {path} (rerun with --fetch)")
-        req = urllib.request.Request(url, headers={"User-Agent": "bundletrace-schema-check/1.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = resp.read()
-        with open(path, "wb") as fh:
-            fh.write(data)
-        print(f"fetched {name} ({len(data)} bytes)")
+        last_err: Exception | None = None
+        for attempt in range(4):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "bundletrace-schema-check/1.0"})
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    data = resp.read()
+                with open(path, "wb") as fh:
+                    fh.write(data)
+                print(f"fetched {name} ({len(data)} bytes)")
+                last_err = None
+                break
+            except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as err:
+                last_err = err
+                if attempt < 3:
+                    time.sleep(2 ** attempt)
+        if last_err is not None:
+            raise last_err
 
 
 def make_cdx_validator(schema_dir: str):

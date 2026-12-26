@@ -61,6 +61,12 @@ jobs:
           grep -q "2024/2847" smoke_out/cra.md
       - name: Test npm launcher offline
         run: node --test npm/cli.test.js
+      - name: Cache official JSON Schemas
+        if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/bt-schemas
+          key: bt-schemas-cdx17-spdx23-sarif210-oas31-v1
       - name: Validate exports against official JSON Schemas
         if: runner.os == 'Linux'
         run: |
