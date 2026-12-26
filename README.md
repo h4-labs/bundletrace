@@ -11,7 +11,7 @@ Existing scanners break on packaged JS artifacts: `Syft` skips code-inlined depe
 | Surface | Extracted / Checked | Rules |
 |---|---|---|
 | **Web / Vite / webpack / esbuild / Next.js** | `fetch`, `axios`, `ky`, XHR, `WebSocket`, `EventSource`, GraphQL, Next.js RSC Server Actions (`createServerReference`, `Next-Action`), inline `<script>`, sourcemaps, bundler & inlined-dependency fingerprinting | `BT-MAP-001`, `BT-HTML-CSP-001`, `BT-SC-PLAINTEXT-001`, `BT-SC-RAWIP-001` |
-| **Electron (`.asar`, host binaries & unpacked apps)** | Streaming Fuse v1 scanner (`CVE-2026-70597`, grade `A+`–`F`), PE32/PE32+ Authenticode & Mach-O `LC_CODE_SIGNATURE`/Hardened Runtime/entitlements, native Chromium Pickle ASAR reader (bounds-checked, SHA-256 verified), `BrowserWindow` isolation flags, `contextBridge` ↔ `ipcRenderer` ↔ `ipcMain`, cross-file IPC bridges (`BT-IPC-003`), closure-aware intra-procedural taint, and unified 2-layer correlation | `BT-FUSE-001..007`, `BT-FUSE-CVE-001`, `BT-SIGN-001..002`, `BT-2LAYER-001`, `BT-ELECTRON-001..005`, `BT-IPC-001..003`, `BT-TAINT-EXEC/EVAL/FS/SHELL/XSS-001` |
+| **Electron (`.asar`, host binaries, unpacked apps & pre-build config)** | Streaming Fuse v1 scanner (`CVE-2026-70597`, grade `A+`–`F`), pre-build `package.json` / `electron-builder.{yml,yaml,json}` `electronFuses` + version auditing, PE32/PE32+ Authenticode & Mach-O `LC_CODE_SIGNATURE`/Hardened Runtime/entitlements, native Chromium Pickle ASAR reader (bounds-checked, SHA-256 verified), `BrowserWindow` isolation flags, `contextBridge` ↔ `ipcRenderer` ↔ `ipcMain`, cross-file IPC bridges (`BT-IPC-003`), closure-aware intra-procedural taint, and unified 2-layer correlation | `BT-FUSE-001..007`, `BT-FUSE-CVE-001`, `BT-FUSE-CFG-001`, `BT-SIGN-001..002`, `BT-2LAYER-001`, `BT-ELECTRON-001..005`, `BT-IPC-001..003`, `BT-TAINT-EXEC/EVAL/FS/SHELL/XSS-001` |
 | **AI / MCP / WebMCP** | Browser-exposed LLM SDKs (`dangerouslyAllowBrowser: true`), MCP transports (`StreamableHTTPClientTransport`, `SSEClientTransport`, `StdioClientTransport`), RFC 9728 metadata, `ai-provider` host classification, W3C WebMCP (`document.modelContext` / `navigator.modelContext`, `<form toolname=...>`) | `BT-AI-001`, `BT-AI-002`, `BT-WEBMCP-001`, `BT-WEBMCP-002` |
 | **Extensions (`.vsix` / `.crx`), Native Binaries & Supply Chain** | Safe CRX2/CRX3 + ZIP reader (zip-slip, symlink, ratio & streaming-size guards), PE/Mach-O/ELF/WASM inspector (`WIN_CERTIFICATE` / `LC_CODE_SIGNATURE` presence + SHA-256), `activationEvents`, lifecycle scripts, CSP, bidi/tag-plane/variation-selector runs, credential-path literals, `process.env` dumps, webhooks | `BT-BIN-001`, `BT-EXT-001..003`, `BT-SC-UNICODE-001`, `BT-SC-ENVDUMP-001`, `BT-SC-CREDREAD-001`, `BT-SC-WEBHOOK-001`, `BT-SEC-001..002` |
 | **Offline Advisories & Cryptography (CBOM)** | Exact offline CVE matching (`CVE-2025-55182`, `CVE-2025-66478`, `CVE-2021-23337`, `CVE-2024-39338`), Node `crypto` / WebCrypto classification, weak primitives (`MD5`, `SHA-1`, `RC4`, `DES`, ECB, `createCipher`), PQC migration status | `BT-CVE-001`, `BT-CRYPTO-001` |
@@ -20,7 +20,7 @@ Existing scanners break on packaged JS artifacts: `Syft` skips code-inlined depe
 ## Install
 
 ```bash
-# Homebrew (Linux x86_64 prebuilt binary)
+# Homebrew (macOS source build; Linux x86_64 prebuilt binary)
 brew tap h4-labs/tap
 brew install bundletrace
 
@@ -68,7 +68,7 @@ bundletrace diff before.json after.json --format html --out diff.html --fail-on 
 ### Sample `bundletrace demo` Output
 
 ```text
-bundletrace 0.8.0 — offline synthetic demo (zero network, zero LLM)
+bundletrace 0.11.0 — offline synthetic demo (zero network, zero LLM)
 
 TARGET        : synthetic-demo.asar (electron-asar)
 INVENTORY     : 3 components · 3 endpoints · 1 IPC · 1 WebMCP · 1 Server Actions · 1 crypto
@@ -91,7 +91,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.10.0
+- uses: h4-labs/bundletrace@v0.11.0
   with:
     target: "dist/"
     format: sarif
@@ -116,7 +116,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 - **2-Layer Electron synthesis (`22/22` matched with [`asar-census`](https://github.com/h4-labs/asar-census), `2,308.54 MiB` / `48,185` JS in `8.99 s` = `256.7 MiB/s`):** `bitwarden/clients` and `gitify-app/gitify` pass binary fuses and return `0 / 0` for non-IPC-bridge critical/high inside `app.asar`; `RocketChat/Rocket.Chat.Electron@4.20.0` and `mifi/lossless-cut@v3.70.2` pass binary fuses yet set `nodeIntegration: true` / `contextIsolation: false` inside `app.asar`; `CherryHQ/cherry-studio@v2.2.12` exposes `8+` AI provider hosts, `5` `dangerouslyAllowBrowser: true` calls, and both `@modelcontextprotocol/sdk` and `@cursor/sdk` MCP transports; `9` verified offline CVEs surfaced **`16` version-range matches across `7/22` Electron apps** and **`7` across `5/68` Open VSX extensions**.
 - **Official upstream schema validation (`0` errors across all 4 specs):** CycloneDX 1.7 (`bom-1.7.schema.json`, `0` dup `bom-ref`s across `5` real artifacts), SPDX 2.3 (`spdx-schema.json`, `0` dup `SPDXID`s), SARIF 2.1.0 (`sarif-2.1.0.json`, incl. `BT-IPC-003` `relatedLocations`), and OpenAPI 3.1.0 (`2022-10-07`).
 - **Open VSX + Web (`n=83`, `657.32 MiB`, `10,954` JS in `8.72 s`):** `174` native binaries (`12` unsigned PE/Mach-O, including byte-identical `crypt32-ia32.node` / `crypt32-x64.node` shared by `continue.continue@2.1.0` and `amazonwebservices.amazon-q-vscode@2.13.0`), `7` exact offline CVE matches across `5/68` `.vsix` (`lodash`/`axios`), and chunk-hash-normalized diffing cutting `7/8` consecutive Open VSX release pairs to `+0 / -0`.
-- **Browser extensions (`n=8`, `27.11 MiB`, `1,867` JS in `0.33 s`) & fuzzing:** `6/8` returned `0 / 0`; `50,000` `proptest` executions (`0` panics).
+- **Browser extensions (`n=8`, `27.11 MiB`, `1,867` JS in `0.33 s`) & fuzzing:** `6/8` returned `0 / 0`; `70,000+` `proptest` executions (`0` panics).
 
 ## Workspace Layout
 

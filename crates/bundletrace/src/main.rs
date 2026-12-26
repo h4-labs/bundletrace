@@ -442,6 +442,149 @@ fn build_electron_binary_findings(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn build_electron_config_findings(
+    electron_dep_versions: &[(String, String)],
+    electron_configs: &[bt_ingest::ElectronConfigAudit],
+    components: &[bt_core::ComponentRecord],
+) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let mut seen_vers: BTreeSet<(String, String)> = BTreeSet::new();
+    for (file, ver) in electron_dep_versions {
+        seen_vers.insert((file.clone(), ver.clone()));
+    }
+    for c in components {
+        if c.name == "electron" {
+            if let Some(ver) = &c.version {
+                seen_vers.insert((c.file.clone(), ver.clone()));
+            }
+        }
+    }
+    for (file, ver) in seen_vers {
+        if bt_ingest::is_vulnerable_cve_2026_70597(&ver) {
+            out.push(make_ext_finding(
+                "BT-FUSE-CVE-001",
+                "Electron dependency precedes CVE-2026-70597 patch release",
+                Severity::High,
+                Confidence::High,
+                "CWE-362",
+                &file,
+                format!("electron@{ver}"),
+                format!(
+                    "Pre-build manifest/lockfile Electron version {ver} is older than patched releases (39.8.8 / 40.9.0 / 41.2.1)."
+                ),
+                "Upgrade Electron to 39.8.8+, 40.9.0+, 41.2.1+, or a newer major line.",
+            ));
+        }
+    }
+
+    let checks = [
+        (
+            "runasnode",
+            true,
+            "BT-FUSE-001",
+            "Electron RunAsNode fuse is ENABLED in packaging config",
+            Severity::High,
+            "CWE-78",
+            "Signed binary can be abused via ELECTRON_RUN_AS_NODE=1 to run arbitrary Node.js code.",
+            "Set runAsNode: false in electronFuses.",
+        ),
+        (
+            "enablenodeoptionsenvironmentvariable",
+            true,
+            "BT-FUSE-002",
+            "Electron NODE_OPTIONS fuse is ENABLED in packaging config",
+            Severity::High,
+            "CWE-426",
+            "NODE_OPTIONS env var allows injecting arbitrary code into the Electron process.",
+            "Set enableNodeOptionsEnvironmentVariable: false in electronFuses.",
+        ),
+        (
+            "enablenodecliinspectarguments",
+            true,
+            "BT-FUSE-003",
+            "Electron CLI inspect fuse is ENABLED in packaging config",
+            Severity::Medium,
+            "CWE-489",
+            "Attackers can attach via --inspect / --inspect-brk debugging flags.",
+            "Set enableNodeCliInspectArguments: false in electronFuses.",
+        ),
+        (
+            "enableembeddedasarintegrityvalidation",
+            false,
+            "BT-FUSE-004",
+            "Electron embedded ASAR integrity validation is DISABLED in packaging config",
+            Severity::High,
+            "CWE-354",
+            "Tampered app.asar archives can be loaded without integrity verification.",
+            "Set enableEmbeddedAsarIntegrityValidation: true in electronFuses.",
+        ),
+        (
+            "onlyloadappfromasar",
+            false,
+            "BT-FUSE-005",
+            "Electron OnlyLoadAppFromAsar fuse is DISABLED in packaging config",
+            Severity::High,
+            "CWE-427",
+            "Electron can load unpacked app code from resources/app/, bypassing ASAR integrity.",
+            "Set onlyLoadAppFromAsar: true in electronFuses.",
+        ),
+        (
+            "enablecookieencryption",
+            false,
+            "BT-FUSE-006",
+            "Electron cookie encryption fuse is DISABLED in packaging config",
+            Severity::Medium,
+            "CWE-312",
+            "Cookies in the Chromium cookie store are stored without OS keychain encryption.",
+            "Set enableCookieEncryption: true in electronFuses.",
+        ),
+        (
+            "grantfileprotocolextraprivileges",
+            true,
+            "BT-FUSE-007",
+            "Electron GrantFileProtocolExtraPrivileges fuse is ENABLED in packaging config",
+            Severity::Medium,
+            "CWE-269",
+            "file:// pages receive elevated cross-origin/CORS privileges.",
+            "Set grantFileProtocolExtraPrivileges: false in electronFuses.",
+        ),
+    ];
+
+    for cfg in electron_configs {
+        if !cfg.has_fuses_block {
+            out.push(make_ext_finding(
+                "BT-FUSE-CFG-001",
+                "Electron packaging config omits electronFuses hardening block",
+                Severity::Medium,
+                Confidence::High,
+                "CWE-1188",
+                &cfg.file,
+                "electronFuses: missing".to_string(),
+                "Packaging config does not declare electronFuses, leaving Electron defaults (such as RunAsNode and NODE_OPTIONS) enabled.".to_string(),
+                "Add an explicit electronFuses block disabling RunAsNode/NODE_OPTIONS/Inspect and enabling ASAR integrity/OnlyLoadAppFromAsar/CookieEncryption.",
+            ));
+            continue;
+        }
+        for (key, bad_val, rule_id, title, sev, cwe, msg, rem) in checks {
+            if cfg.fuses.get(key).copied() == Some(bad_val) {
+                out.push(make_ext_finding(
+                    rule_id,
+                    title,
+                    sev,
+                    Confidence::High,
+                    cwe,
+                    &cfg.file,
+                    format!("{key}={bad_val}"),
+                    msg.to_string(),
+                    rem,
+                ));
+            }
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
 fn make_ext_finding(
     rule_id: &str,
     title: &str,
@@ -764,6 +907,16 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
 
     if let Some(ref eb) = bundle.electron_binary {
         for ef in build_electron_binary_findings(eb, &findings) {
+            if findings.len() < limits.max_findings {
+                findings.push(ef);
+            }
+        }
+    } else {
+        for ef in build_electron_config_findings(
+            &bundle.electron_dep_versions,
+            &bundle.electron_configs,
+            &components,
+        ) {
             if findings.len() < limits.max_findings {
                 findings.push(ef);
             }

@@ -1,13 +1,56 @@
 use bt_core::{ComponentRecord, Confidence, ExtensionMetadata};
 use serde_json::Value;
 
+#[derive(Debug, Clone, Default)]
+pub struct ElectronConfigAudit {
+    pub file: String,
+    pub has_fuses_block: bool,
+    pub fuses: std::collections::BTreeMap<String, bool>,
+}
+
 #[derive(Debug, Default)]
 pub struct ManifestParseOutput {
     pub components: Vec<ComponentRecord>,
     pub extension: Option<ExtensionMetadata>,
     pub lifecycle_scripts: Vec<(String, String)>,
+    pub electron_dep_version: Option<String>,
+    pub electron_config: Option<ElectronConfigAudit>,
     pub is_vscode_ext: bool,
     pub is_browser_ext: bool,
+}
+
+fn extract_electron_fuses_map(val: &Value) -> std::collections::BTreeMap<String, bool> {
+    let mut map = std::collections::BTreeMap::new();
+    if let Some(obj) = val.as_object() {
+        for (k, v) in obj {
+            if let Some(b) = v.as_bool() {
+                map.insert(k.to_ascii_lowercase(), b);
+            }
+        }
+    }
+    map
+}
+
+pub fn parse_electron_builder_config(
+    bytes: &[u8],
+    file_label: &str,
+) -> Option<ElectronConfigAudit> {
+    let val: Value = serde_yaml_ng::from_slice(bytes).ok()?;
+    let obj = val.as_object()?;
+    if let Some(fuses_val) = obj.get("electronFuses") {
+        let fuses = extract_electron_fuses_map(fuses_val);
+        Some(ElectronConfigAudit {
+            file: file_label.to_string(),
+            has_fuses_block: fuses_val.is_object(),
+            fuses,
+        })
+    } else {
+        Some(ElectronConfigAudit {
+            file: file_label.to_string(),
+            has_fuses_block: false,
+            fuses: std::collections::BTreeMap::new(),
+        })
+    }
 }
 
 fn npm_purl(name: &str, version: Option<&str>) -> String {
@@ -73,6 +116,9 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
                             .map(|c| c.is_ascii_digit())
                             .unwrap_or(false)
                 });
+                if k == "electron" && out.electron_dep_version.is_none() {
+                    out.electron_dep_version = ver.clone();
+                }
                 out.components.push(ComponentRecord {
                     name: k.clone(),
                     purl: Some(npm_purl(k, ver.as_deref())),
@@ -82,6 +128,44 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
                     file: file_label.to_string(),
                     sha256: None,
                     confidence: Confidence::High,
+                });
+            }
+        }
+    }
+
+    if out.electron_dep_version.is_none() {
+        if let Some(dev_deps) = obj.get("devDependencies").and_then(Value::as_object) {
+            if let Some(v) = dev_deps.get("electron").and_then(Value::as_str) {
+                let ver = clean_version(v);
+                if !ver.is_empty()
+                    && !ver.starts_with("http")
+                    && !ver.starts_with("file:")
+                    && !ver.starts_with("workspace:")
+                    && ver
+                        .chars()
+                        .next()
+                        .map(|c| c.is_ascii_digit())
+                        .unwrap_or(false)
+                {
+                    out.electron_dep_version = Some(ver);
+                }
+            }
+        }
+    }
+
+    if let Some(build_obj) = obj.get("build").and_then(Value::as_object) {
+        if out.electron_dep_version.is_some() || build_obj.get("electronFuses").is_some() {
+            if let Some(fuses_val) = build_obj.get("electronFuses") {
+                out.electron_config = Some(ElectronConfigAudit {
+                    file: file_label.to_string(),
+                    has_fuses_block: fuses_val.is_object(),
+                    fuses: extract_electron_fuses_map(fuses_val),
+                });
+            } else {
+                out.electron_config = Some(ElectronConfigAudit {
+                    file: file_label.to_string(),
+                    has_fuses_block: false,
+                    fuses: std::collections::BTreeMap::new(),
                 });
             }
         }
@@ -235,6 +319,8 @@ pub fn parse_browser_manifest(bytes: &[u8], _file_label: &str) -> Option<Manifes
     Some(ManifestParseOutput {
         components: Vec::new(),
         lifecycle_scripts: Vec::new(),
+        electron_dep_version: None,
+        electron_config: None,
         is_vscode_ext: false,
         is_browser_ext: true,
         extension: Some(ExtensionMetadata {
@@ -450,5 +536,48 @@ snapshots:
         assert!(ycomps.iter().any(
             |c| c.name == "@modelcontextprotocol/sdk" && c.version.as_deref() == Some("1.24.0")
         ));
+    }
+
+    #[test]
+    fn parses_package_json_and_electron_builder_fuses() {
+        let pkg = br#"{
+            "name": "desktop-app",
+            "devDependencies": { "electron": "^39.8.7" },
+            "build": {
+                "appId": "com.example.desktop",
+                "electronFuses": {
+                    "runAsNode": true,
+                    "enableEmbeddedAsarIntegrityValidation": false
+                }
+            }
+        }"#;
+        let out = parse_package_json(pkg, "package.json").unwrap();
+        assert_eq!(out.electron_dep_version.as_deref(), Some("39.8.7"));
+        let cfg = out.electron_config.unwrap();
+        assert!(cfg.has_fuses_block);
+        assert_eq!(cfg.fuses.get("runasnode"), Some(&true));
+        assert_eq!(
+            cfg.fuses.get("enableembeddedasarintegrityvalidation"),
+            Some(&false)
+        );
+
+        let yml_with = br#"
+appId: com.example.app
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: false
+"#;
+        let c1 = parse_electron_builder_config(yml_with, "electron-builder.yml").unwrap();
+        assert!(c1.has_fuses_block);
+        assert_eq!(c1.fuses.get("runasnode"), Some(&false));
+        assert_eq!(c1.fuses.get("enablecookieencryption"), Some(&false));
+
+        let yml_without = br#"
+appId: com.example.app
+productName: Example
+"#;
+        let c2 = parse_electron_builder_config(yml_without, "electron-builder.yml").unwrap();
+        assert!(!c2.has_fuses_block);
+        assert!(c2.fuses.is_empty());
     }
 }

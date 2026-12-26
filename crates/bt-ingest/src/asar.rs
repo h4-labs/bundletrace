@@ -277,6 +277,9 @@ pub fn should_keep_file(path: &str) -> bool {
             | "yarn.lock"
             | "manifest.json"
             | "extension.vsixmanifest"
+            | "electron-builder.yml"
+            | "electron-builder.yaml"
+            | "electron-builder.json"
     ) || crate::native::is_native_binary_path(&lower)
 }
 

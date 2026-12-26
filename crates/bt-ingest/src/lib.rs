@@ -13,8 +13,8 @@ pub use electron_bin::{
     scan_electron_fuses_bytes, scan_electron_fuses_file, ELECTRON_FUSE_SENTINEL,
 };
 pub use manifest::{
-    parse_browser_manifest, parse_package_json, parse_package_lock_json, parse_pnpm_lock_yaml,
-    parse_yarn_lock,
+    parse_browser_manifest, parse_electron_builder_config, parse_package_json,
+    parse_package_lock_json, parse_pnpm_lock_yaml, parse_yarn_lock, ElectronConfigAudit,
 };
 pub use native::{inspect_native_binary, is_native_binary_path, NativeBinaryInfo};
 pub use sourcemap::{parse_sourcemap, SourceMapInfo};
@@ -71,6 +71,8 @@ pub struct IngestedBundle {
     pub lifecycle_scripts: Vec<(String, String, String)>,
     pub native_binaries: Vec<NativeBinaryInfo>,
     pub electron_binary: Option<ElectronBinaryAudit>,
+    pub electron_dep_versions: Vec<(String, String)>,
+    pub electron_configs: Vec<ElectronConfigAudit>,
     pub warnings: Vec<String>,
     pub files_skipped: usize,
     pub bytes_scanned: u64,
@@ -94,6 +96,8 @@ pub fn classify_file_kind(path: &str) -> Option<IngestFileKind> {
     } else if lower.ends_with(".json")
         || lower.ends_with("pnpm-lock.yaml")
         || lower.ends_with("yarn.lock")
+        || lower.ends_with("electron-builder.yml")
+        || lower.ends_with("electron-builder.yaml")
     {
         Some(IngestFileKind::Json)
     } else if lower.ends_with(".html") || lower.ends_with(".htm") {
@@ -379,6 +383,8 @@ pub fn finalize_entries(
     let mut extension: Option<ExtensionMetadata> = None;
     let mut lifecycle_scripts = Vec::new();
     let mut native_binaries = Vec::new();
+    let mut electron_dep_versions = Vec::new();
+    let mut electron_configs = Vec::new();
     let mut bytes_scanned = 0u64;
 
     for e in raw_entries {
@@ -403,6 +409,12 @@ pub fn finalize_entries(
                 if fname == "package.json" {
                     if let Some(m) = parse_package_json(&e.bytes, &e.path) {
                         components.extend(m.components);
+                        if let Some(ev) = m.electron_dep_version {
+                            electron_dep_versions.push((e.path.clone(), ev));
+                        }
+                        if let Some(ec) = m.electron_config {
+                            electron_configs.push(ec);
+                        }
                         for (hook, cmd) in m.lifecycle_scripts {
                             lifecycle_scripts.push((e.path.clone(), hook, cmd));
                         }
@@ -412,6 +424,13 @@ pub fn finalize_entries(
                                 artifact_kind = ArtifactKind::VsixExtension;
                             }
                         }
+                    }
+                } else if fname == "electron-builder.yml"
+                    || fname == "electron-builder.yaml"
+                    || fname == "electron-builder.json"
+                {
+                    if let Some(ec) = parse_electron_builder_config(&e.bytes, &e.path) {
+                        electron_configs.push(ec);
                     }
                 } else if fname == "package-lock.json" {
                     components.extend(parse_package_lock_json(&e.bytes, &e.path));
@@ -477,6 +496,8 @@ pub fn finalize_entries(
         lifecycle_scripts,
         native_binaries,
         electron_binary: None,
+        electron_dep_versions,
+        electron_configs,
         warnings,
         files_skipped,
         bytes_scanned,

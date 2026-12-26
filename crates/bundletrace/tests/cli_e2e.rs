@@ -417,3 +417,84 @@ fn policy_config_ignore_rules_and_min_confidence() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn prebuild_electron_config_and_cve_check() {
+    let tmp = std::env::temp_dir().join(format!("bt_e2e_prebuild_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+
+    // Case 1: vulnerable devDependencies electron + insecure electron-builder.yml fuses.
+    let app1 = tmp.join("app-insecure");
+    fs::create_dir_all(&app1).unwrap();
+    fs::write(
+        app1.join("package.json"),
+        r#"{"name":"prebuild-app","version":"1.0.0","devDependencies":{"electron":"^39.8.7"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        app1.join("electron-builder.yml"),
+        "appId: com.example.prebuild\nelectronFuses:\n  runAsNode: true\n  enableEmbeddedAsarIntegrityValidation: false\n",
+    )
+    .unwrap();
+
+    let out1 = Command::new(bin())
+        .args(["scan", app1.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out1.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out1.stderr)
+    );
+    let rep1: Value = serde_json::from_slice(&out1.stdout).unwrap();
+    let rules1: Vec<&str> = rep1["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["rule_id"].as_str())
+        .collect();
+    assert!(
+        rules1.contains(&"BT-FUSE-001"),
+        "missing BT-FUSE-001: {rules1:?}"
+    );
+    assert!(
+        rules1.contains(&"BT-FUSE-004"),
+        "missing BT-FUSE-004: {rules1:?}"
+    );
+    assert!(
+        rules1.contains(&"BT-FUSE-CVE-001"),
+        "missing BT-FUSE-CVE-001: {rules1:?}"
+    );
+
+    // Case 2: electron-builder.yml omitting electronFuses emits BT-FUSE-CFG-001.
+    let app2 = tmp.join("app-missing-cfg");
+    fs::create_dir_all(&app2).unwrap();
+    fs::write(
+        app2.join("electron-builder.yml"),
+        "appId: com.example.app\nproductName: Example\n",
+    )
+    .unwrap();
+
+    let out2 = Command::new(bin())
+        .args(["scan", app2.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out2.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out2.stderr)
+    );
+    let rep2: Value = serde_json::from_slice(&out2.stdout).unwrap();
+    let rules2: Vec<&str> = rep2["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["rule_id"].as_str())
+        .collect();
+    assert!(
+        rules2.contains(&"BT-FUSE-CFG-001"),
+        "missing BT-FUSE-CFG-001: {rules2:?}"
+    );
+
+    let _ = fs::remove_dir_all(&tmp);
+}

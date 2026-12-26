@@ -144,6 +144,13 @@ mod tests {
         let sf = emit_sarif_2_1(&r);
         assert_eq!(sf["version"], "2.1.0");
         assert_eq!(sf["runs"][0]["results"].as_array().unwrap().len(), 1);
+        assert!(
+            sf["runs"][0]["tool"]["driver"]["rules"][0]["properties"]["tags"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t == "security")
+        );
 
         let html = emit_html(&r);
         assert!(html.contains("bundletrace"));

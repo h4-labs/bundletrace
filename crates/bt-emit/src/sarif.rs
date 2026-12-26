@@ -19,7 +19,7 @@ pub fn emit_sarif_2_1(report: &ScanReport) -> Value {
                     bt_core::Severity::Info => "1.0",
                 }
             });
-            let mut tags = vec![f.category.clone()];
+            let mut tags = vec!["security".to_string(), f.category.clone()];
             if let Some(cwe) = &f.cwe {
                 tags.push(format!("external/cwe/{}", cwe.to_ascii_lowercase()));
             }
