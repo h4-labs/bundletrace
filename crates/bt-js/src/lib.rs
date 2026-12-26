@@ -3,6 +3,7 @@ pub mod ai_surface;
 pub mod analyzer;
 pub mod bundler;
 pub mod hints;
+pub mod ipc_graph;
 pub mod unicode;
 
 pub use advisories::check_known_advisories;
@@ -12,4 +13,5 @@ pub use bundler::{detect_bundlers, detect_inlined_deps};
 pub use hints::{
     classify_crypto_algo, extract_banner_components, inspect_webmcp_description, scan_html_content,
 };
+pub use ipc_graph::build_ipc_bridges;
 pub use unicode::scan_hidden_unicode;

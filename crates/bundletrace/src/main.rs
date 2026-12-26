@@ -15,7 +15,8 @@ use bt_ingest::{
     build_synthetic_asar, finalize_entries, ingest_path, IngestFileKind, IngestedBundle,
 };
 use bt_js::{
-    analyze_js_source, check_known_advisories, inspect_webmcp_description, scan_html_content,
+    analyze_js_source, build_ipc_bridges, check_known_advisories, inspect_webmcp_description,
+    scan_html_content,
 };
 use chrono::Utc;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -507,6 +508,13 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         }
     }
 
+    let (ipc_bridges, ipc_bridge_findings) = build_ipc_bridges(&ipc_channels, &findings);
+    for bf in ipc_bridge_findings {
+        if findings.len() < limits.max_findings {
+            findings.push(bf);
+        }
+    }
+
     // Sort findings deterministically (highest severity first).
     findings.sort_by(|a, b| {
         b.severity
@@ -544,6 +552,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         components,
         endpoints,
         ipc_channels,
+        ipc_bridges,
         webmcp_tools,
         server_actions,
         crypto_assets,

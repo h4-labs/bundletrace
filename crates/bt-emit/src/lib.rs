@@ -64,6 +64,7 @@ mod tests {
                 seen_in_openapi: false,
             }],
             ipc_channels: vec![],
+            ipc_bridges: vec![],
             webmcp_tools: vec![],
             server_actions: vec![],
             crypto_assets: vec![CryptoAsset {

@@ -247,6 +247,7 @@ mod tests {
             components: vec![],
             endpoints: eps,
             ipc_channels: vec![],
+            ipc_bridges: vec![],
             webmcp_tools: vec![],
             server_actions: vec![],
             crypto_assets: vec![],

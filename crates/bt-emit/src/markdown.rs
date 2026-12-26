@@ -65,6 +65,26 @@ pub fn emit_markdown(report: &ScanReport) -> String {
         out.push('\n');
     }
 
+    if !report.ipc_bridges.is_empty() {
+        out.push_str("## Electron IPC Bridges (Cross-File Pairing)\n\n| Channel | Status | Callers | Handlers | Sender Check | Sink Hints |\n|---|---|---:|---:|---|---|\n");
+        for b in report.ipc_bridges.iter().take(100) {
+            out.push_str(&format!(
+                "| `{}` | `{}` | `{}` | `{}` | `{}` | `{}` |\n",
+                b.channel.replace('|', "\\|"),
+                b.status,
+                b.callers.len(),
+                b.handlers.len(),
+                if b.has_sender_check { "yes" } else { "no" },
+                if b.sink_hints.is_empty() {
+                    "-".into()
+                } else {
+                    b.sink_hints.join(", ")
+                }
+            ));
+        }
+        out.push('\n');
+    }
+
     if !report.limitations.is_empty() {
         out.push_str("## Limitations\n\n");
         for l in &report.limitations {

@@ -158,6 +158,10 @@ pub enum IpcDirection {
     On,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct IpcChannel {
     pub channel: String,
@@ -169,7 +173,24 @@ pub struct IpcChannel {
     pub col: u32,
     pub has_sender_check: bool,
     pub has_validation_hint: bool,
+    #[serde(default = "default_true")]
+    pub has_payload_arg: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sink_hints: Vec<String>,
     pub confidence: Confidence,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IpcBridge {
+    pub channel: String,
+    pub status: String,
+    pub callers: Vec<SourceLocation>,
+    pub handlers: Vec<SourceLocation>,
+    pub has_sender_check: bool,
+    pub has_validation_hint: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sink_hints: Vec<String>,
+    pub taint_confirmed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -309,6 +330,8 @@ pub struct ScanReport {
     pub components: Vec<ComponentRecord>,
     pub endpoints: Vec<EndpointRecord>,
     pub ipc_channels: Vec<IpcChannel>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ipc_bridges: Vec<IpcBridge>,
     pub webmcp_tools: Vec<WebMcpTool>,
     pub server_actions: Vec<ServerActionRecord>,
     pub crypto_assets: Vec<CryptoAsset>,

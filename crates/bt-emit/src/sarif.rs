@@ -48,7 +48,7 @@ pub fn emit_sarif_2_1(report: &ScanReport) -> Value {
             props["taintChain"] = json!(chain);
         }
 
-        results.push(json!({
+        let mut result_obj = json!({
             "ruleId": f.rule_id,
             "level": f.severity.sarif_level(),
             "message": {"text": format!("{} ({})", f.message, f.snippet)},
@@ -65,7 +65,40 @@ pub fn emit_sarif_2_1(report: &ScanReport) -> Value {
                 "primaryLocationLineHash": f.fingerprint
             },
             "properties": props
-        }));
+        });
+        if f.rule_id == "BT-IPC-003" {
+            if let Some(ch) = f
+                .snippet
+                .strip_prefix("ipc:")
+                .and_then(|s| s.split(" (").next())
+            {
+                if let Some(bridge) = report.ipc_bridges.iter().find(|b| b.channel == ch) {
+                    if !bridge.callers.is_empty() {
+                        let rel: Vec<Value> = bridge
+                            .callers
+                            .iter()
+                            .take(5)
+                            .enumerate()
+                            .map(|(idx, loc)| {
+                                json!({
+                                    "id": idx + 1,
+                                    "message": {"text": format!("Renderer/preload caller for IPC channel '{ch}'")},
+                                    "physicalLocation": {
+                                        "artifactLocation": {"uri": loc.file},
+                                        "region": {
+                                            "startLine": loc.line.max(1),
+                                            "startColumn": loc.col.max(1)
+                                        }
+                                    }
+                                })
+                            })
+                            .collect();
+                        result_obj["relatedLocations"] = Value::Array(rel);
+                    }
+                }
+            }
+        }
+        results.push(result_obj);
     }
 
     let rules: Vec<Value> = rules_map.into_values().collect();

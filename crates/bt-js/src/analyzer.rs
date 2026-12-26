@@ -1275,11 +1275,14 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                     let (line, col) = self.loc(it.span);
                     let mut has_sender_check = false;
                     let mut has_validation_hint = false;
+                    let mut has_payload_arg = false;
+                    let mut sink_hints: Vec<String> = Vec::new();
                     let mut seeded = HashMap::new();
                     if matches!(dir, IpcDirection::Handle | IpcDirection::On) {
                         if let Some(handler_expr) =
                             it.arguments.get(1).and_then(Argument::as_expression)
                         {
+                            has_payload_arg = callback_param_count(handler_expr) >= 2;
                             let body_text = self.span_text(handler_expr.span());
                             has_sender_check = body_text.contains("senderFrame")
                                 || body_text.contains("sender.getURL")
@@ -1290,6 +1293,29 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                                 || body_text.contains("startsWith(")
                                 || body_text.contains("includes(")
                                 || body_text.contains("new URL(");
+                            for needle in [
+                                "shell.openExternal",
+                                "shell.openPath",
+                                "child_process",
+                                ".exec(",
+                                ".execSync(",
+                                ".execFile(",
+                                ".spawn(",
+                                ".spawnSync(",
+                                ".executeJavaScript(",
+                                ".loadURL(",
+                                "eval(",
+                                "new Function(",
+                                ".writeFile(",
+                                ".writeFileSync(",
+                                ".unlink(",
+                                ".unlinkSync(",
+                                ".rmSync(",
+                            ] {
+                                if body_text.contains(needle) {
+                                    sink_hints.push(needle.to_string());
+                                }
+                            }
                             if !has_sender_check && !has_validation_hint {
                                 self.push_finding(
                                     "BT-IPC-001",
@@ -1329,6 +1355,8 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                         col,
                         has_sender_check,
                         has_validation_hint,
+                        has_payload_arg,
+                        sink_hints,
                         confidence: Confidence::High,
                     });
                     if !seeded.is_empty() {
@@ -1383,6 +1411,8 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                 col,
                 has_sender_check: false,
                 has_validation_hint: false,
+                has_payload_arg: false,
+                sink_hints: Vec::new(),
                 confidence: Confidence::High,
             });
         }
@@ -1585,6 +1615,14 @@ impl<'a, 's> Visit<'a> for FileAnalyzer<'s> {
                 }
             }
         }
+    }
+}
+
+fn callback_param_count(expr: &Expression<'_>) -> usize {
+    match expr.get_inner_expression() {
+        Expression::ArrowFunctionExpression(af) => af.params.items.len(),
+        Expression::FunctionExpression(f) => f.params.items.len(),
+        _ => 1,
     }
 }
 

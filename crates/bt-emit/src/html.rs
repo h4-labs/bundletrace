@@ -87,7 +87,9 @@ svg.graph{width:100%;height:auto;background:var(--bg);border:1px solid var(--bor
   <table id="endpoints-table"></table>
 </section>
 <section id="panel-interfaces" class="card hidden">
-  <h2>Electron IPC Channels</h2>
+  <h2>Electron IPC Bridges (Cross-File Pairing)</h2>
+  <table id="ipc-bridge-table"></table>
+  <h2 style="margin-top:18px">Electron IPC Channels</h2>
   <table id="ipc-table"></table>
   <h2 style="margin-top:18px">WebMCP Tools</h2>
   <table id="webmcp-table"></table>
@@ -139,6 +141,12 @@ function renderTables(){
       const seen = [e.seen_in_bundle?"bundle":"",e.seen_in_har?"har":"",e.seen_in_openapi?"openapi":""].filter(Boolean).join(", ");
       return "<tr><td><code>"+esc(e.method)+"</code></td><td><code>"+esc(e.path_template)+"</code></td><td>"+esc(e.host||"-")+"</td><td>"+esc(seen)+"</td><td>"+esc((e.auth_schemes||[]).join(",")||"-")+(e.query_keys?.length?"<div class='sub'>q: "+esc(e.query_keys.join(","))+"</div>":"")+"</td></tr>";
     }).join("") : "<tr><td colspan='5' class='sub'>No endpoints extracted.</td></tr>") + "</tbody>";
+
+  const bridges = (R.ipc_bridges || []).slice(0, 300);
+  document.getElementById("ipc-bridge-table").innerHTML =
+    "<colgroup><col style='width:24%'><col style='width:14%'><col style='width:10%'><col style='width:10%'><col style='width:12%'><col style='width:30%'></colgroup>" +
+    "<thead><tr><th>Channel</th><th>Status</th><th>Callers</th><th>Handlers</th><th>Sender Check</th><th>Sink Hints</th></tr></thead><tbody>" +
+    (bridges.length ? bridges.map(b => "<tr><td><code>"+esc(b.channel)+"</code></td><td><code>"+esc(b.status)+"</code></td><td>"+esc((b.callers||[]).length)+"</td><td>"+esc((b.handlers||[]).length)+"</td><td>"+(b.has_sender_check?"yes":"no")+"</td><td>"+esc((b.sink_hints||[]).join(", ")||"-")+(b.taint_confirmed?" <span class='badge sev-high'>taint</span>":"")+"</td></tr>").join("") : "<tr><td colspan='6' class='sub'>No cross-file Electron IPC bridges paired.</td></tr>") + "</tbody>";
 
   const ipcs = (R.ipc_channels || []).slice(0, 300);
   document.getElementById("ipc-table").innerHTML =
