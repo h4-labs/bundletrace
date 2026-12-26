@@ -84,11 +84,58 @@ impl DiffReport {
     }
 }
 
-/// Line-independent key for finding drift so minified line shifts do not create phantom churn.
-/// Uses a multiset count in `diff_reports` so adding/removing a duplicate occurrence still registers.
+/// Collapse Vite/esbuild/webpack 8+ char content-hash filename segments containing at least one digit
+/// (e.g. `Main-D7GNXQIT.js` -> `Main-<hash>.js`, `index-ndvc2fs7.js` -> `index-<hash>.js`).
+fn normalize_chunk_hash_path(path: &str) -> String {
+    let Some((dir, fname)) = path
+        .rsplit_once('/')
+        .map(|(d, f)| (Some(d), f))
+        .or(Some((None, path)))
+    else {
+        return path.to_string();
+    };
+    let lower = fname.to_ascii_lowercase();
+    let ext_len = if lower.ends_with(".mjs") || lower.ends_with(".cjs") {
+        4
+    } else if lower.ends_with(".js") {
+        3
+    } else {
+        return path.to_string();
+    };
+    let stem = &fname[..fname.len() - ext_len];
+    let ext = &fname[fname.len() - ext_len..];
+    if let Some((sep_idx, sep)) = stem
+        .char_indices()
+        .rev()
+        .find(|(_, ch)| *ch == '-' || *ch == '.')
+    {
+        let tail = &stem[sep_idx + 1..];
+        let upper = tail.bytes().filter(|b| b.is_ascii_uppercase()).count();
+        let lower = tail.bytes().filter(|b| b.is_ascii_lowercase()).count();
+        let has_digit = tail.bytes().any(|b| b.is_ascii_digit());
+        let is_hash = (8..=16).contains(&tail.len())
+            && tail.bytes().all(|b| b.is_ascii_alphanumeric())
+            && (has_digit || (upper >= 2 && lower >= 2));
+        if is_hash && sep_idx > 0 {
+            let norm_file = format!("{}{sep}<hash>{ext}", &stem[..sep_idx]);
+            return match dir {
+                Some(d) => format!("{d}/{norm_file}"),
+                None => norm_file,
+            };
+        }
+    }
+    path.to_string()
+}
+
+/// Line- and chunk-hash-independent key for finding drift so minified line shifts and rebuilt
+/// hashed asset names do not create phantom churn. Multiset counts still catch added/removed hits.
 fn finding_drift_key(f: &Finding) -> (String, String, String) {
     let norm_snip = f.snippet.split_whitespace().collect::<Vec<_>>().join(" ");
-    (f.rule_id.clone(), f.file.clone(), norm_snip)
+    (
+        f.rule_id.clone(),
+        normalize_chunk_hash_path(&f.file),
+        norm_snip,
+    )
 }
 
 fn multiset_diff<'a>(lhs: &'a [Finding], rhs: &'a [Finding]) -> Vec<Finding> {
@@ -420,5 +467,37 @@ mod tests {
         let d2 = diff_reports(&before, &added);
         assert_eq!(d2.findings_new.len(), 1);
         assert!(d2.findings_resolved.is_empty());
+
+        let h1 = empty_report(
+            "v4",
+            vec![mk_finding(
+                "BT-POSTMSG-001",
+                "extension/out/webview/assets/Main-DsHVbSzZ.js",
+                1,
+                "addEventListener('message', handler)",
+                "x1",
+            )],
+        );
+        let h2 = empty_report(
+            "v5",
+            vec![mk_finding(
+                "BT-POSTMSG-001",
+                "extension/out/webview/assets/Main-D7GNXQIT.js",
+                1,
+                "addEventListener('message', handler)",
+                "x2",
+            )],
+        );
+        let d3 = diff_reports(&h1, &h2);
+        assert!(d3.findings_new.is_empty());
+        assert!(d3.findings_resolved.is_empty());
+        assert_eq!(
+            normalize_chunk_hash_path("dist/settings-renderer.js"),
+            "dist/settings-renderer.js"
+        );
+        assert_eq!(
+            normalize_chunk_hash_path("dist/app-mainView.js"),
+            "dist/app-mainView.js"
+        );
     }
 }
