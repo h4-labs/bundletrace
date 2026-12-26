@@ -560,8 +560,8 @@ fn build_electron_config_findings(
                 "CWE-1188",
                 &cfg.file,
                 "electronFuses: missing".to_string(),
-                "Packaging config does not declare electronFuses, leaving Electron defaults (such as RunAsNode and NODE_OPTIONS) enabled.".to_string(),
-                "Add an explicit electronFuses block disabling RunAsNode/NODE_OPTIONS/Inspect and enabling ASAR integrity/OnlyLoadAppFromAsar/CookieEncryption.",
+                "Packaging config does not declare electronFuses or @electron-forge/plugin-fuses, leaving Electron defaults (such as RunAsNode and NODE_OPTIONS) enabled.".to_string(),
+                "Add an explicit electronFuses block (electron-builder) or @electron-forge/plugin-fuses (Electron Forge) disabling RunAsNode/NODE_OPTIONS/Inspect and enabling ASAR integrity/OnlyLoadAppFromAsar/CookieEncryption.",
             ));
             continue;
         }
@@ -912,9 +912,28 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
             }
         }
     } else {
+        let mut all_electron_configs = bundle.electron_configs.clone();
+        for (path, src) in &js_inputs {
+            let base = path
+                .rsplit(['/', '!'])
+                .next()
+                .unwrap_or(path)
+                .to_ascii_lowercase();
+            if matches!(
+                base.as_str(),
+                "forge.config.js" | "forge.config.ts" | "forge.config.cjs" | "forge.config.mjs"
+            ) {
+                let fa = bt_js::parse_electron_forge_config(src, path);
+                all_electron_configs.push(bt_ingest::ElectronConfigAudit {
+                    file: fa.file,
+                    has_fuses_block: fa.has_fuses_block,
+                    fuses: fa.fuses,
+                });
+            }
+        }
         for ef in build_electron_config_findings(
             &bundle.electron_dep_versions,
-            &bundle.electron_configs,
+            &all_electron_configs,
             &components,
         ) {
             if findings.len() < limits.max_findings {

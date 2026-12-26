@@ -54,9 +54,9 @@ inputs:
     required: false
     default: ""
   version:
-    description: "Release version tag (for example v0.11.0); set 'source' to build from local checkout"
+    description: "Release version tag (for example v0.12.0); set 'source' to build from local checkout"
     required: false
-    default: "v0.11.0"
+    default: "v0.12.0"
 
 outputs:
   report-path:

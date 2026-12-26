@@ -171,6 +171,50 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
         }
     }
 
+    if out.electron_config.is_none() {
+        if let Some(forge_obj) = obj
+            .get("config")
+            .and_then(|c| c.get("forge"))
+            .and_then(Value::as_object)
+        {
+            let mut found_fuses = None;
+            if let Some(plugins) = forge_obj.get("plugins").and_then(Value::as_array) {
+                for plugin in plugins {
+                    if let Some(arr) = plugin.as_array() {
+                        if arr.len() >= 2 && arr[0].as_str() == Some("@electron-forge/plugin-fuses")
+                        {
+                            found_fuses = Some(extract_electron_fuses_map(&arr[1]));
+                            break;
+                        }
+                    } else if let Some(pobj) = plugin.as_object() {
+                        if pobj.get("name").and_then(Value::as_str)
+                            == Some("@electron-forge/plugin-fuses")
+                        {
+                            let fuses = pobj
+                                .get("config")
+                                .map(extract_electron_fuses_map)
+                                .unwrap_or_default();
+                            found_fuses = Some(fuses);
+                            break;
+                        }
+                    }
+                }
+            }
+            out.electron_config = Some(match found_fuses {
+                Some(fuses) => ElectronConfigAudit {
+                    file: file_label.to_string(),
+                    has_fuses_block: true,
+                    fuses,
+                },
+                None => ElectronConfigAudit {
+                    file: file_label.to_string(),
+                    has_fuses_block: false,
+                    fuses: std::collections::BTreeMap::new(),
+                },
+            });
+        }
+    }
+
     if let Some(scripts) = obj.get("scripts").and_then(Value::as_object) {
         for hook in ["preinstall", "install", "postinstall", "prepare"] {
             if let Some(cmd) = scripts.get(hook).and_then(Value::as_str) {
@@ -579,5 +623,58 @@ productName: Example
         let c2 = parse_electron_builder_config(yml_without, "electron-builder.yml").unwrap();
         assert!(!c2.has_fuses_block);
         assert!(c2.fuses.is_empty());
+    }
+
+    #[test]
+    fn parses_package_json_inline_forge_plugins() {
+        let pkg_with = br#"{
+            "name": "forge-app",
+            "devDependencies": { "electron": "^40.1.0" },
+            "config": {
+                "forge": {
+                    "plugins": [
+                        {
+                            "name": "@electron-forge/plugin-fuses",
+                            "config": {
+                                "runAsNode": true,
+                                "onlyLoadAppFromAsar": false
+                            }
+                        }
+                    ]
+                }
+            }
+        }"#;
+        let out = parse_package_json(pkg_with, "package.json").unwrap();
+        let cfg = out.electron_config.unwrap();
+        assert!(cfg.has_fuses_block);
+        assert_eq!(cfg.fuses.get("runasnode"), Some(&true));
+        assert_eq!(cfg.fuses.get("onlyloadappfromasar"), Some(&false));
+
+        let pkg_tuple = br#"{
+            "name": "forge-tuple",
+            "config": {
+                "forge": {
+                    "plugins": [
+                        ["@electron-forge/plugin-fuses", { "enableCookieEncryption": false }]
+                    ]
+                }
+            }
+        }"#;
+        let cfg_t = parse_package_json(pkg_tuple, "package.json")
+            .unwrap()
+            .electron_config
+            .unwrap();
+        assert!(cfg_t.has_fuses_block);
+        assert_eq!(cfg_t.fuses.get("enablecookieencryption"), Some(&false));
+
+        let pkg_without = br#"{
+            "name": "forge-bare",
+            "config": { "forge": { "plugins": [] } }
+        }"#;
+        let cfg_w = parse_package_json(pkg_without, "package.json")
+            .unwrap()
+            .electron_config
+            .unwrap();
+        assert!(!cfg_w.has_fuses_block);
     }
 }

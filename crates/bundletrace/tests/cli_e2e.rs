@@ -498,3 +498,109 @@ fn prebuild_electron_config_and_cve_check() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn prebuild_electron_forge_config_audit() {
+    let tmp = std::env::temp_dir().join(format!("bt_e2e_forge_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+
+    // Case 1: forge.config.ts with insecure FusesPlugin options + vulnerable Electron dep.
+    let app1 = tmp.join("forge-insecure");
+    fs::create_dir_all(&app1).unwrap();
+    fs::write(
+        app1.join("package.json"),
+        r#"{"name":"forge-insecure","version":"1.0.0","devDependencies":{"electron":"^39.0.0"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        app1.join("forge.config.ts"),
+        r#"
+import { FusesPlugin } from '@electron-forge/plugin-fuses';
+import { FuseV1Options, FuseVersion } from '@electron/fuses';
+export default {
+  plugins: [
+    new FusesPlugin({
+      version: FuseVersion.V1,
+      [FuseV1Options.RunAsNode]: true,
+      [FuseV1Options.OnlyLoadAppFromAsar]: false,
+    }),
+  ],
+};
+"#,
+    )
+    .unwrap();
+
+    let out1 = Command::new(bin())
+        .args(["scan", app1.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out1.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out1.stderr)
+    );
+    let rep1: Value = serde_json::from_slice(&out1.stdout).unwrap();
+    let rules1: Vec<&str> = rep1["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["rule_id"].as_str())
+        .collect();
+    assert!(
+        rules1.contains(&"BT-FUSE-001"),
+        "missing BT-FUSE-001: {rules1:?}"
+    );
+    assert!(
+        rules1.contains(&"BT-FUSE-005"),
+        "missing BT-FUSE-005: {rules1:?}"
+    );
+    assert!(
+        rules1.contains(&"BT-FUSE-CVE-001"),
+        "missing BT-FUSE-CVE-001: {rules1:?}"
+    );
+    assert!(
+        !rules1.contains(&"BT-FUSE-CFG-001"),
+        "unexpected BT-FUSE-CFG-001: {rules1:?}"
+    );
+
+    // Case 2: patched Electron dep + forge.config.js without FusesPlugin emits BT-FUSE-CFG-001 only.
+    let app2 = tmp.join("forge-missing");
+    fs::create_dir_all(&app2).unwrap();
+    fs::write(
+        app2.join("package.json"),
+        r#"{"name":"forge-missing","version":"1.0.0","devDependencies":{"electron":"^41.2.1"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        app2.join("forge.config.js"),
+        "module.exports = { plugins: [] };\n",
+    )
+    .unwrap();
+
+    let out2 = Command::new(bin())
+        .args(["scan", app2.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out2.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out2.stderr)
+    );
+    let rep2: Value = serde_json::from_slice(&out2.stdout).unwrap();
+    let rules2: Vec<&str> = rep2["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["rule_id"].as_str())
+        .collect();
+    assert!(
+        rules2.contains(&"BT-FUSE-CFG-001"),
+        "missing BT-FUSE-CFG-001: {rules2:?}"
+    );
+    assert!(
+        !rules2.contains(&"BT-FUSE-CVE-001"),
+        "unexpected BT-FUSE-CVE-001: {rules2:?}"
+    );
+
+    let _ = fs::remove_dir_all(&tmp);
+}
