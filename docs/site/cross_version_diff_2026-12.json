@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T21:48:18Z",
+  "generatedAt": "2026-12-26T00:08:20Z",
   "pairsCompared": 8,
   "diffs": [
     {
@@ -44,8 +44,8 @@
       "componentsUpdated": 1,
       "permissionsAdded": [],
       "cryptoRegressions": [],
-      "findingsNew": 3,
-      "findingsResolved": 3
+      "findingsNew": 0,
+      "findingsResolved": 0
     },
     {
       "extension": "rooveterinaryinc.roo-cline",
@@ -139,8 +139,8 @@
       "componentsUpdated": 1,
       "permissionsAdded": [],
       "cryptoRegressions": [],
-      "findingsNew": 2,
-      "findingsResolved": 2
+      "findingsNew": 0,
+      "findingsResolved": 0
     }
   ]
 }

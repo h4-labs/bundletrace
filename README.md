@@ -65,7 +65,7 @@ bundletrace diff before.json after.json --format html --out diff.html --fail-on 
 ### Sample `bundletrace demo` Output
 
 ```text
-bundletrace 0.3.0 — offline synthetic demo (zero network, zero LLM)
+bundletrace 0.4.0 — offline synthetic demo (zero network, zero LLM)
 
 TARGET        : synthetic-demo.asar (electron-asar)
 INVENTORY     : 3 components · 3 endpoints · 1 IPC · 1 WebMCP · 1 Server Actions · 1 crypto
@@ -88,7 +88,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.3.0
+- uses: h4-labs/bundletrace@v0.4.0
   with:
     target: "dist/"
     format: sarif
@@ -112,7 +112,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 ## Workspace Layout
 
 - `crates/bt-core` — canonical report schema, limits, secret redaction, host classification (`ai-provider`, `mcp`, etc.), structured stderr logger
-- `crates/bt-ingest` — bounded ASAR, CRX2/CRX3/ZIP, PE/Mach-O/ELF/WASM binary inspector, sourcemap, `package.json`, `package-lock.json`, and browser `manifest.json` parsers
+- `crates/bt-ingest` — bounded ASAR, CRX2/CRX3/ZIP, PE/Mach-O/ELF/WASM binary inspector, sourcemap, `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, and browser `manifest.json` parsers
 - `crates/bt-js` — `oxc_parser`/`oxc_semantic` (`=0.164.0`) analyzer, closure-aware taint tracking, bundler/inlined-dep fingerprinting, AI/MCP surface checks, exact offline CVE advisories, WebMCP/RSC/IPC/CBOM/Unicode checks
 - `crates/bt-har` — passive HAR parser with secret scrubbing and OpenAPI 3.0/3.1 JSON/YAML loader
 - `crates/bt-diff` — `Bundle <-> HAR <-> OpenAPI` reconciliation and line-independent multiset release diff

@@ -1,0 +1,228 @@
+{
+  "generatedAt": "2026-12-25T22:11:51Z",
+  "extensionsScanned": 8,
+  "skipped": [
+    {
+      "repo": "EFForg/privacybadger",
+      "tag": "release-2026.9.15",
+      "reason": "no_ext_asset"
+    },
+    {
+      "repo": "bitwarden/clients",
+      "tag": "desktop-v2026.11.2",
+      "reason": "no_ext_asset"
+    }
+  ],
+  "totals": {
+    "sizeMiB": 27.11,
+    "jsParsed": 1867,
+    "wallMsSum": 404.9,
+    "externalServices": 220,
+    "endpoints": 40
+  },
+  "extensions": [
+    {
+      "repo": "gorhill/uBlock",
+      "tag": "1.78.2",
+      "asset": "uBlock0_1.78.2.chromium.crx",
+      "manifestVersion": 2,
+      "sizeBytes": 4450487,
+      "sha256": "c72ff916ad89b734a95c9b958306a2433c70456dacc0665036939904e7815590",
+      "wallMs": 48.49,
+      "jsParsed": 213,
+      "externalServices": 5,
+      "endpoints": 5,
+      "permissionsCount": 10,
+      "hostPermissionsCount": 0,
+      "cryptoAssets": 3,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 5,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 3,
+        "BT-POSTMSG-001": 2
+      }
+    },
+    {
+      "repo": "uBlockOrigin/uBOL-home",
+      "tag": "2026.1223.54",
+      "asset": "uBOLite_2026.1223.54.chromium.zip",
+      "manifestVersion": 3,
+      "sizeBytes": 9424973,
+      "sha256": "23786d6edc047dbb0705bfa23b1abaea564e0569baa8868599f858c35450ebb5",
+      "wallMs": 78.72,
+      "jsParsed": 348,
+      "externalServices": 4,
+      "endpoints": 2,
+      "permissionsCount": 8,
+      "hostPermissionsCount": 1,
+      "cryptoAssets": 0,
+      "sevCounts": {
+        "critical": 0,
+        "high": 1,
+        "medium": 3,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-SC-UNICODE-001": 2,
+        "BT-EXT-003": 1,
+        "BT-POSTMSG-001": 1
+      }
+    },
+    {
+      "repo": "darkreader/darkreader",
+      "tag": "v4.9.138",
+      "asset": "darkreader-chrome.zip",
+      "manifestVersion": 2,
+      "sizeBytes": 858111,
+      "sha256": "8464a103515e38b9bdbd81c408a85f06f378821b6c4c45f57141271e0f873dd2",
+      "wallMs": 25.98,
+      "jsParsed": 8,
+      "externalServices": 7,
+      "endpoints": 0,
+      "permissionsCount": 5,
+      "hostPermissionsCount": 0,
+      "cryptoAssets": 0,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {}
+    },
+    {
+      "repo": "keepassxreboot/keepassxc-browser",
+      "tag": "1.10.5.1",
+      "asset": "keepassxc-browser_1.10.5.1_chromium.zip",
+      "manifestVersion": 3,
+      "sizeBytes": 1073668,
+      "sha256": "3cca892b3bfd11ea0b04f853c134ef917eeb5b4e9dae41c79a30fc5d97c99047",
+      "wallMs": 18.44,
+      "jsParsed": 46,
+      "externalServices": 44,
+      "endpoints": 2,
+      "permissionsCount": 12,
+      "hostPermissionsCount": 3,
+      "cryptoAssets": 0,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 3,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-EXT-003": 2,
+        "BT-POSTMSG-001": 1
+      }
+    },
+    {
+      "repo": "violentmonkey/violentmonkey",
+      "tag": "v2.50.0",
+      "asset": "Violentmonkey-mv2-v2.50.0.crx",
+      "manifestVersion": 2,
+      "sizeBytes": 714467,
+      "sha256": "9a2553d7e3deb66c63c3649232f0d5e79bdeb03f2848ed49ce3f7646eaab2357",
+      "wallMs": 27.63,
+      "jsParsed": 8,
+      "externalServices": 17,
+      "endpoints": 0,
+      "permissionsCount": 10,
+      "hostPermissionsCount": 0,
+      "cryptoAssets": 2,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {}
+    },
+    {
+      "repo": "ajayyy/SponsorBlock",
+      "tag": "6.1.7",
+      "asset": "ChromeExtension.zip",
+      "manifestVersion": 3,
+      "sizeBytes": 1845183,
+      "sha256": "7c8e3dc8b5e560b480ae8efdf28f4f1101fce0cc32434562a336a89e4962eda3",
+      "wallMs": 39.97,
+      "jsParsed": 7,
+      "externalServices": 9,
+      "endpoints": 9,
+      "permissionsCount": 3,
+      "hostPermissionsCount": 2,
+      "cryptoAssets": 5,
+      "sevCounts": {
+        "critical": 0,
+        "high": 3,
+        "medium": 5,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-SEC-001": 3,
+        "BT-POSTMSG-001": 5
+      }
+    },
+    {
+      "repo": "ghostery/ghostery-extension",
+      "tag": "v10.6.18",
+      "asset": "ghostery-chromium-10.6.18.zip",
+      "manifestVersion": 3,
+      "sizeBytes": 8434050,
+      "sha256": "ddd2e91bdae2223b81a28e5b6fe4fb133ac5ff5d8dbd7984e6f2c794d9ce13a4",
+      "wallMs": 133.67,
+      "jsParsed": 1224,
+      "externalServices": 39,
+      "endpoints": 14,
+      "permissionsCount": 13,
+      "hostPermissionsCount": 4,
+      "cryptoAssets": 6,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 5,
+        "low": 0,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 1,
+        "BT-EXT-003": 1,
+        "BT-POSTMSG-001": 3
+      }
+    },
+    {
+      "repo": "libredirect/browser_extension",
+      "tag": "v3.5.1",
+      "asset": "libredirect-3.5.1.crx",
+      "manifestVersion": 2,
+      "sizeBytes": 1627702,
+      "sha256": "cd25e1f1fda085a0619a874a683a4c7b2d747f0e3a471a770e79563a2e26966d",
+      "wallMs": 32.0,
+      "jsParsed": 13,
+      "externalServices": 95,
+      "endpoints": 8,
+      "permissionsCount": 6,
+      "hostPermissionsCount": 0,
+      "cryptoAssets": 0,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 0,
+        "low": 3,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-MAP-001": 3
+      }
+    }
+  ]
+}

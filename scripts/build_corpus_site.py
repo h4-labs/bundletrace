@@ -16,6 +16,8 @@ def main() -> int:
     ap.add_argument("--diff-json", default="")
     ap.add_argument("--bench-json", default="")
     ap.add_argument("--electron-json", default="")
+    ap.add_argument("--browser-ext-json", default="")
+    ap.add_argument("--matrix-json", default="")
     ap.add_argument("--site-dir", default="docs/site")
     args = ap.parse_args()
 
@@ -23,8 +25,17 @@ def main() -> int:
     diff_data = json.load(open(args.diff_json, "r", encoding="utf-8")) if args.diff_json and os.path.exists(args.diff_json) else None
     bench_data = json.load(open(args.bench_json, "r", encoding="utf-8")) if args.bench_json and os.path.exists(args.bench_json) else None
     electron_data = json.load(open(args.electron_json, "r", encoding="utf-8")) if args.electron_json and os.path.exists(args.electron_json) else None
+    browser_data = json.load(open(args.browser_ext_json, "r", encoding="utf-8")) if args.browser_ext_json and os.path.exists(args.browser_ext_json) else None
+    matrix_data = json.load(open(args.matrix_json, "r", encoding="utf-8")) if args.matrix_json and os.path.exists(args.matrix_json) else None
     embedded = (
-        json.dumps({"corpus": data, "diff": diff_data, "bench": bench_data, "electron": electron_data})
+        json.dumps({
+            "corpus": data,
+            "diff": diff_data,
+            "bench": bench_data,
+            "electron": electron_data,
+            "browserExt": browser_data,
+            "matrix": matrix_data,
+        })
         .replace("</", "<\\/")
         .replace("<!--", "<\\!--")
     )
@@ -89,8 +100,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
 </header>
 <div class="kpis" id="kpis"></div>
 <div class="tabs">
-  <button class="chip active" data-tab="corpus">Corpus Explorer</button>
+  <button class="chip active" data-tab="corpus">VSIX + Web (83)</button>
   <button class="chip" data-tab="electron" id="tab-electron-btn">Electron ASAR</button>
+  <button class="chip" data-tab="matrix" id="tab-matrix-btn">2-Layer Matrix</button>
+  <button class="chip" data-tab="browser" id="tab-browser-btn">Browser Ext</button>
   <button class="chip" data-tab="diff" id="tab-diff-btn">Cross-Version Drift</button>
   <button class="chip" data-tab="bench" id="tab-bench-btn">Benchmarks</button>
 </div>
@@ -122,6 +135,18 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
     <table id="electron-tbl"></table>
   </div>
 </div>
+<div id="view-matrix" class="hidden">
+  <div class="card">
+    <h2 id="matrix-title">Two-Layer Electron Matrix (asar-census x bundletrace)</h2>
+    <table id="matrix-tbl"></table>
+  </div>
+</div>
+<div id="view-browser" class="hidden">
+  <div class="card">
+    <h2 id="browser-title">Public OSS Browser Extension Corpus (MV2 / MV3)</h2>
+    <table id="browser-tbl"></table>
+  </div>
+</div>
 <div id="view-diff" class="hidden">
   <div class="card">
     <h2>Consecutive Release Drift (Open VSX Extensions)</h2>
@@ -146,6 +171,8 @@ const D = ROOT.corpus || {};
 const DF = ROOT.diff;
 const BM = ROOT.bench;
 const EL = ROOT.electron;
+const BX = ROOT.browserExt;
+const MX = ROOT.matrix;
 let eco = "all";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmt(n){return Number(n||0).toLocaleString("en-US");}
@@ -175,8 +202,12 @@ function renderTable(){
 }
 function init(){
   const t = D.totals || {};
+  const totalArtifacts = (D.artifactsScanned||0) + ((EL&&EL.appsScanned)||0) + ((BX&&BX.extensionsScanned)||0);
+  const totalMiB = (t.artifactMiB||0) + ((EL&&EL.totals&&EL.totals.asarMiB)||0) + ((BX&&BX.totals&&BX.totals.sizeMiB)||0);
+  const totalJs = (t.jsFilesParsed||0) + ((EL&&EL.totals&&EL.totals.jsParsed)||0) + ((BX&&BX.totals&&BX.totals.jsParsed)||0);
+  const totalMs = (t.wallMsSum||0) + ((EL&&EL.totals&&EL.totals.wallMsSum)||0) + ((BX&&BX.totals&&BX.totals.wallMsSum)||0);
   document.getElementById("subtitle").textContent =
-    `${D.artifactsScanned} artifacts (${D.vsixCount} Open VSX .vsix + ${D.webBundleCount} npm web bundles) · ${t.artifactMiB} MiB · ${fmt(t.jsFilesParsed)} JS files parsed in ${(t.wallMsSum/1000).toFixed(1)}s wall-clock · bundletrace v${D.toolVersion} (${D.engine}) · ${D.generatedAt}`;
+    `${totalArtifacts} artifacts across 4 ecosystems (${D.vsixCount} .vsix + ${D.webBundleCount} web .js + ${(EL&&EL.appsScanned)||0} Electron .asar + ${(BX&&BX.extensionsScanned)||0} browser ext) · ${totalMiB.toFixed(1)} MiB · ${fmt(totalJs)} JS files in ${(totalMs/1000).toFixed(2)}s · bundletrace v0.4.0 (${D.engine})`;
   document.getElementById("kpis").innerHTML = [
     ["Artifacts Scanned", fmt(D.artifactsScanned), "var(--accent)"],
     ["JS Files Parsed", fmt(t.jsFilesParsed), "var(--fg)"],
@@ -213,6 +244,31 @@ function init(){
     document.getElementById("tab-electron-btn").classList.add("hidden");
   }
 
+  if (MX && (MX.rows||[]).length) {
+    document.getElementById("matrix-title").textContent =
+      `Two-Layer Electron Matrix: asar-census Fuse v1 x bundletrace app.asar (${MX.appsMatched}/${MX.totalApps} matched)`;
+    document.getElementById("matrix-tbl").innerHTML =
+      "<colgroup><col style='width:26%'><col style='width:9%'><col style='width:10%'><col style='width:10%'><col style='width:10%'><col style='width:7%'><col style='width:7%'><col style='width:6%'><col style='width:6%'><col style='width:9%'></colgroup>" +
+      "<thead><tr><th>Repository</th><th>Electron</th><th>RunAsNode</th><th>AsarInt</th><th>OnlyAsar</th><th class='num'>IPC</th><th class='num'>Hosts</th><th class='num'>Bin</th><th class='num'>Maps</th><th class='num'>Crit / High</th></tr></thead><tbody>" +
+      MX.rows.map(r => `<tr><td><code>${esc(r.repo)}</code></td><td><code>${esc(r.electronVersion||"n/a")}</code></td><td>${esc(r.runAsNode||"n/a")}</td><td>${esc(r.asarIntegrityFuse||"n/a")}</td><td>${esc(r.onlyLoadFromAsar||"n/a")}</td><td class='num'>${fmt(r.ipcChannels)}</td><td class='num'>${fmt(r.externalServices)}</td><td class='num'>${fmt(r.nativeOrWasmBins)}</td><td class='num'>${fmt(r.sourcemaps)}</td><td class='num'>${r.btCritical} / ${r.btHigh}</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("tab-matrix-btn").classList.add("hidden");
+  }
+
+  if (BX && (BX.extensions||[]).length) {
+    const bt = BX.totals || {};
+    document.getElementById("browser-title").textContent =
+      `Public OSS Browser Extensions (${BX.extensionsScanned} MV2/MV3 · ${bt.sizeMiB} MiB · ${fmt(bt.jsParsed)} JS in ${(bt.wallMsSum/1000).toFixed(2)}s)`;
+    document.getElementById("browser-tbl").innerHTML =
+      "<colgroup><col style='width:30%'><col style='width:16%'><col style='width:6%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:7%'><col style='width:8%'><col style='width:9%'></colgroup>" +
+      "<thead><tr><th>Repository</th><th>Tag</th><th class='num'>MV</th><th class='num'>Size</th><th class='num'>ms</th><th class='num'>JS</th><th class='num'>Hosts</th><th class='num'>Perms</th><th class='num'>Crit / High</th></tr></thead><tbody>" +
+      BX.extensions.map(e => `<tr><td><code>${esc(e.repo)}</code></td><td><code>${esc(e.tag)}</code></td><td class='num'>${esc(e.manifestVersion||"?")}</td><td class='num'>${(e.sizeBytes/1048576).toFixed(1)}M</td><td class='num'>${fmt(Math.round(e.wallMs))}</td><td class='num'>${fmt(e.jsParsed)}</td><td class='num'>${fmt(e.externalServices)}</td><td class='num'>${e.permissionsCount}+${e.hostPermissionsCount}</td><td class='num'>${e.sevCounts.critical} / ${e.sevCounts.high}</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("tab-browser-btn").classList.add("hidden");
+  }
+
   if (DF && (DF.diffs||[]).length) {
     document.getElementById("diff-tbl").innerHTML =
       "<colgroup><col style='width:26%'><col style='width:22%'><col style='width:11%'><col style='width:11%'><col style='width:10%'><col style='width:9%'><col style='width:11%'></colgroup>" +
@@ -244,7 +300,7 @@ function init(){
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["corpus","electron","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
+    ["corpus","electron","matrix","browser","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
   }));
 }
 init();
@@ -257,7 +313,7 @@ init();
     out_html = os.path.join(args.site_dir, "index.html")
     with open(out_html, "w", encoding="utf-8") as fh:
         fh.write(html)
-    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json, args.electron_json):
+    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json, args.electron_json, args.browser_ext_json, args.matrix_json):
         if src and os.path.exists(src):
             shutil.copy2(src, os.path.join(args.site_dir, os.path.basename(src)))
     print(f"wrote {out_html}")

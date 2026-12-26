@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0] - 2026-12-26
+
+- **Official upstream schema compliance (`0` errors across all 3 specs):**
+  - Fixed CycloneDX 1.7 (`bom-1.7.schema.json`) validation bugs caught against real artifacts (`sample`, `RocketChat`, `bitwarden`, `trilium`, `claude-dev`): renamed `classicSecurityLevel` -> `classicalSecurityLevel`, routed compound SPDX expressions (`(MPL-2.0 OR Apache-2.0)`, etc.) to `expression` and non-SPDX names to `license.name`, and guaranteed unique `bom-ref`s across components, crypto assets, and services (`0` errors, `0` duplicate `bom-ref`s).
+  - Verified `SARIF 2.1.0` (`sarif-2.1.0.json`: `0` errors) and `OpenAPI 3.1.0` (`2022-10-07`: `0` errors).
+- **Lockfile parsers (`bt-ingest::manifest`):** added bounded `pnpm-lock.yaml` (v6/v9) and `yarn.lock` (classic v1 + berry YAML) dependency recovery (max `5,000` packages each).
+- **Chunk-hash-normalized diffing (`bt-diff::diff`):** collapsed rebuilt 8–16 char alphanumeric content-hash filename segments containing at least one digit (`Main-D7GNXQIT.js` -> `Main-<hash>.js`), eliminating remaining phantom churn on `saoudrizwan.claude-dev` (`+3/-3` -> `+0/-0`) and `cweijan.vscode-database-client2` (`+2/-2` -> `+0/-0`) while keeping genuine deltas (`rooveterinaryinc.roo-cline`: `+Object.keys(process.env)`, `-SHA-1`).
+- **Interactive explorer & `casegraph` integration:** added `2-Layer Matrix` (`asar-census` x `bundletrace`, `11/11`) and `Browser Ext` (`n=8` MV2/MV3) tabs to `docs/site/index.html`; paired with native `bundletrace-json` adapter in `h4-labs/casegraph`.
+
 ## [0.3.0] - 2026-12-25
 
 - **EU CRA technical readiness export (`--format cra`):** emits a sober Annex I, Part I / Part II (1) engineering evidence Markdown snapshot (SBOM coverage, offline CVE matches, CBOM weak/PQC assets, native binary signature headers, AI/MCP egress, explicit non-certification disclaimer).
