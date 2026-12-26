@@ -320,6 +320,58 @@ pub struct ScanStats {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ElectronFuseEntry {
+    pub index: usize,
+    pub name: String,
+    pub raw: u8,
+    pub state: String, // DISABLED | ENABLED | REMOVED | INHERIT | UNKNOWN
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ElectronFuseAudit {
+    pub binary_path: String,
+    pub found: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wire_version: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wire_length: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub electron_version: Option<String>,
+    pub version_from_ua: bool,
+    pub vulnerable_cve_2026_70597: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fuses: Vec<ElectronFuseEntry>,
+    pub grade: String, // A+ | A | B | C | D | F | N/A
+    pub slice_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BinarySigningAudit {
+    pub binary_path: String,
+    pub format: String, // pe | macho | elf | unknown
+    pub signed: bool,
+    pub adhoc: bool,
+    pub hardened_runtime: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arches: Vec<String>,
+    pub signature_count: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub injection_entitlements: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ElectronBinaryAudit {
+    pub fuses: ElectronFuseAudit,
+    pub signing: BinarySigningAudit,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScanReport {
     pub schema_version: String,
     pub tool: ToolMeta,
@@ -340,6 +392,8 @@ pub struct ScanReport {
     pub bundlers: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub native_binaries: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub electron_binary: Option<ElectronBinaryAudit>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extension: Option<ExtensionMetadata>,
     pub findings: Vec<Finding>,

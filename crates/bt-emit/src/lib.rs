@@ -89,6 +89,7 @@ mod tests {
             }],
             bundlers: vec![],
             native_binaries: vec![],
+            electron_binary: None,
             extension: None,
             findings: vec![Finding {
                 id: "BT-CRYPTO-001-123".into(),

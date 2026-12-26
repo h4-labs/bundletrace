@@ -195,6 +195,235 @@ fn write_output(out: Option<&Path>, content: &str) -> Result<()> {
 }
 
 #[allow(clippy::too_many_arguments)]
+fn build_electron_binary_findings(
+    eb: &bt_core::ElectronBinaryAudit,
+    existing_findings: &[Finding],
+) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let fuse_file = &eb.fuses.binary_path;
+    let sig_file = &eb.signing.binary_path;
+    let fuse_map: BTreeMap<&str, &str> = eb
+        .fuses
+        .fuses
+        .iter()
+        .map(|f| (f.name.as_str(), f.state.as_str()))
+        .collect();
+
+    if eb.fuses.found {
+        let checks = [
+            (
+                "RunAsNode",
+                "ENABLED",
+                "BT-FUSE-001",
+                "Electron RunAsNode fuse is ENABLED",
+                Severity::High,
+                "CWE-78",
+                "Signed binary can be abused via ELECTRON_RUN_AS_NODE=1 to run arbitrary Node.js code.",
+                "Disable RunAsNode via @electron/fuses or electron-builder electronFuses.",
+            ),
+            (
+                "EnableNodeOptionsEnvironmentVariable",
+                "ENABLED",
+                "BT-FUSE-002",
+                "Electron NODE_OPTIONS fuse is ENABLED",
+                Severity::High,
+                "CWE-426",
+                "NODE_OPTIONS env var allows injecting arbitrary code into the Electron process.",
+                "Disable EnableNodeOptionsEnvironmentVariable.",
+            ),
+            (
+                "EnableNodeCliInspectArguments",
+                "ENABLED",
+                "BT-FUSE-003",
+                "Electron CLI inspect fuse is ENABLED",
+                Severity::Medium,
+                "CWE-489",
+                "Attackers can attach via --inspect / --inspect-brk debugging flags.",
+                "Disable EnableNodeCliInspectArguments.",
+            ),
+            (
+                "EnableEmbeddedAsarIntegrityValidation",
+                "DISABLED",
+                "BT-FUSE-004",
+                "Electron embedded ASAR integrity validation is DISABLED",
+                Severity::High,
+                "CWE-354",
+                "Tampered app.asar archives can be loaded without integrity verification.",
+                "Enable EnableEmbeddedAsarIntegrityValidation (and declare electronFuses in electron-builder).",
+            ),
+            (
+                "OnlyLoadAppFromAsar",
+                "DISABLED",
+                "BT-FUSE-005",
+                "Electron OnlyLoadAppFromAsar fuse is DISABLED",
+                Severity::High,
+                "CWE-427",
+                "Electron can load unpacked app code from resources/app/, bypassing ASAR integrity.",
+                "Enable OnlyLoadAppFromAsar.",
+            ),
+            (
+                "EnableCookieEncryption",
+                "DISABLED",
+                "BT-FUSE-006",
+                "Electron cookie encryption fuse is DISABLED",
+                Severity::Medium,
+                "CWE-312",
+                "Cookies in the Chromium cookie store are stored without OS keychain encryption.",
+                "Enable EnableCookieEncryption.",
+            ),
+            (
+                "GrantFileProtocolExtraPrivileges",
+                "ENABLED",
+                "BT-FUSE-007",
+                "Electron GrantFileProtocolExtraPrivileges fuse is ENABLED",
+                Severity::Medium,
+                "CWE-269",
+                "file:// pages receive elevated cross-origin/CORS privileges.",
+                "Disable GrantFileProtocolExtraPrivileges.",
+            ),
+        ];
+        for (name, bad_state, rule_id, title, sev, cwe, msg, rem) in checks {
+            if fuse_map.get(name).copied() == Some(bad_state) {
+                out.push(make_ext_finding(
+                    rule_id,
+                    title,
+                    sev,
+                    Confidence::High,
+                    cwe,
+                    fuse_file,
+                    format!("{name}={bad_state}"),
+                    msg.to_string(),
+                    rem,
+                ));
+            }
+        }
+    }
+
+    if eb.fuses.vulnerable_cve_2026_70597 {
+        let ver = eb.fuses.electron_version.as_deref().unwrap_or("unknown");
+        out.push(make_ext_finding(
+            "BT-FUSE-CVE-001",
+            "Electron binary precedes CVE-2026-70597 patch release",
+            Severity::High,
+            Confidence::High,
+            "CWE-362",
+            fuse_file,
+            format!("Electron/{ver}"),
+            format!(
+                "Embedded Electron version {ver} is older than patched releases (39.8.8 / 40.9.0 / 41.2.1)."
+            ),
+            "Upgrade Electron to 39.8.8+, 40.9.0+, 41.2.1+, or a newer major line.",
+        ));
+    }
+
+    if eb.signing.format == "pe" && !eb.signing.signed {
+        out.push(make_ext_finding(
+            "BT-SIGN-001",
+            "Windows Electron executable lacks Authenticode WIN_CERTIFICATE table",
+            Severity::High,
+            Confidence::High,
+            "CWE-347",
+            sig_file,
+            "pe:unsigned".to_string(),
+            "No PKCS#7 WIN_CERTIFICATE entry is present in IMAGE_DIRECTORY_ENTRY_SECURITY.".to_string(),
+            "Sign the unpacked executable (not only the outer installer) with Authenticode + RFC 3161 timestamp.",
+        ));
+    } else if eb.signing.format == "macho" {
+        if !eb.signing.signed || eb.signing.adhoc {
+            let detail = if !eb.signing.signed {
+                "macho:unsigned"
+            } else {
+                "macho:adhoc"
+            };
+            out.push(make_ext_finding(
+                "BT-SIGN-001",
+                "macOS Electron executable is unsigned or ad-hoc signed",
+                Severity::High,
+                Confidence::High,
+                "CWE-347",
+                sig_file,
+                detail.to_string(),
+                "Executable lacks a Developer ID LC_CODE_SIGNATURE.".to_string(),
+                "Sign with a Developer ID Application certificate and Hardened Runtime.",
+            ));
+        }
+        if !eb.signing.hardened_runtime || !eb.signing.injection_entitlements.is_empty() {
+            let mut reasons = Vec::new();
+            if !eb.signing.hardened_runtime {
+                reasons.push("missing CS_RUNTIME".to_string());
+            }
+            if !eb.signing.injection_entitlements.is_empty() {
+                reasons.push(format!(
+                    "entitlements={}",
+                    eb.signing.injection_entitlements.join(",")
+                ));
+            }
+            out.push(make_ext_finding(
+                "BT-SIGN-002",
+                "macOS Electron executable weakens Hardened Runtime protections",
+                Severity::High,
+                Confidence::High,
+                "CWE-426",
+                sig_file,
+                reasons.join("; "),
+                "Missing Hardened Runtime or dangerous injection entitlements expand dylib/code-injection risk.".to_string(),
+                "Enable Hardened Runtime and remove unnecessary CS injection entitlements.",
+            ));
+        }
+    }
+
+    // Native 2-layer correlation: Layer-1 binary audit + Layer-2 app.asar security findings.
+    let layer2_rules: Vec<String> = existing_findings
+        .iter()
+        .filter(|f| {
+            matches!(f.severity, Severity::Critical | Severity::High)
+                && (f.rule_id.starts_with("BT-ELECTRON-")
+                    || f.rule_id == "BT-IPC-003"
+                    || f.rule_id.starts_with("BT-TAINT-")
+                    || f.rule_id.starts_with("BT-CVE-"))
+        })
+        .map(|f| f.rule_id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+
+    if !layer2_rules.is_empty() {
+        let layer1_weak = out.iter().any(|f| {
+            matches!(
+                f.rule_id.as_str(),
+                "BT-FUSE-001"
+                    | "BT-FUSE-002"
+                    | "BT-FUSE-004"
+                    | "BT-FUSE-005"
+                    | "BT-SIGN-001"
+                    | "BT-SIGN-002"
+            )
+        });
+        let mode = if layer1_weak {
+            "dual-layer exposure (weak binary fuses/signing + app.asar flaw)"
+        } else {
+            "binary-hardened bypass (fuses/signing pass yet app.asar weakens isolation/IPC/deps)"
+        };
+        out.push(make_ext_finding(
+            "BT-2LAYER-001",
+            "Two-layer Electron security chain across binary and app.asar",
+            Severity::Critical,
+            Confidence::High,
+            "CWE-269",
+            fuse_file,
+            format!("grade={} rules={}", eb.fuses.grade, layer2_rules.join(",")),
+            format!(
+                "Unified binary+ASAR scan detected {mode}; matched app.asar rules: {}.",
+                layer2_rules.join(", ")
+            ),
+            "Harden both Electron fuses/signing and BrowserWindow/IPC/dependency controls inside app.asar.",
+        ));
+    }
+
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
 fn make_ext_finding(
     rule_id: &str,
     title: &str,
@@ -515,6 +744,14 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         }
     }
 
+    if let Some(ref eb) = bundle.electron_binary {
+        for ef in build_electron_binary_findings(eb, &findings) {
+            if findings.len() < limits.max_findings {
+                findings.push(ef);
+            }
+        }
+    }
+
     // Sort findings deterministically (highest severity first).
     findings.sort_by(|a, b| {
         b.severity
@@ -559,6 +796,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         external_services,
         bundlers: bundler_set.into_iter().collect(),
         native_binaries,
+        electron_binary: bundle.electron_binary,
         extension: bundle.extension,
         findings,
         stats,

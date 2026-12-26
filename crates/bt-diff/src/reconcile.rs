@@ -254,6 +254,7 @@ mod tests {
             external_services: vec![],
             bundlers: vec![],
             native_binaries: vec![],
+            electron_binary: None,
             extension: None,
             findings: vec![],
             stats: ScanStats::default(),

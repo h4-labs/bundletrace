@@ -1,11 +1,17 @@
 pub mod asar;
 pub mod crx;
+pub mod electron_bin;
 pub mod manifest;
 pub mod native;
 pub mod sourcemap;
 
 pub use asar::{build_synthetic_asar, read_asar_bytes, should_keep_file, AsarEntry, AsarError};
 pub use crx::{read_zip_or_crx_bytes, strip_crx_header, ArchiveError};
+pub use electron_bin::{
+    audit_electron_binary_files, compute_fuse_grade, inspect_binary_signing_bytes,
+    inspect_binary_signing_file, is_executable_magic, is_vulnerable_cve_2026_70597,
+    scan_electron_fuses_bytes, scan_electron_fuses_file, ELECTRON_FUSE_SENTINEL,
+};
 pub use manifest::{
     parse_browser_manifest, parse_package_json, parse_package_lock_json, parse_pnpm_lock_yaml,
     parse_yarn_lock,
@@ -14,7 +20,9 @@ pub use native::{inspect_native_binary, is_native_binary_path, NativeBinaryInfo}
 pub use sourcemap::{parse_sourcemap, SourceMapInfo};
 
 use bt_core::redact::sha256_hex;
-use bt_core::{ArtifactKind, ComponentRecord, ExtensionMetadata, ScanLimits};
+use bt_core::{
+    ArtifactKind, ComponentRecord, ElectronBinaryAudit, ExtensionMetadata, ScanLimits,
+};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
@@ -64,6 +72,7 @@ pub struct IngestedBundle {
     pub extension: Option<ExtensionMetadata>,
     pub lifecycle_scripts: Vec<(String, String, String)>,
     pub native_binaries: Vec<NativeBinaryInfo>,
+    pub electron_binary: Option<ElectronBinaryAudit>,
     pub warnings: Vec<String>,
     pub files_skipped: usize,
     pub bytes_scanned: u64,
@@ -175,6 +184,22 @@ pub fn ingest_path(path: &Path, limits: &ScanLimits) -> Result<IngestedBundle, I
                 limits,
             ));
         }
+        if is_executable_magic(&bytes) {
+            let eb = audit_electron_binary_files(path, None).ok();
+            let mut bundle = finalize_entries(
+                label,
+                ArtifactKind::ElectronAsar,
+                digest,
+                Vec::new(),
+                0,
+                false,
+                Vec::new(),
+                limits,
+            );
+            bundle.electron_binary = eb;
+            bundle.bytes_scanned = meta.len();
+            return Ok(bundle);
+        }
         let entry = AsarEntry {
             path: label.clone(),
             bytes,
@@ -199,6 +224,9 @@ pub fn ingest_path(path: &Path, limits: &ScanLimits) -> Result<IngestedBundle, I
     let mut total_bytes = 0u64;
     let mut hasher = Sha256::new();
     let mut found_asar = false;
+    let mut candidate_exes: Vec<(std::path::PathBuf, u64, String)> = Vec::new();
+    let mut electron_fw: Option<std::path::PathBuf> = None;
+    let mut macos_main_exec: Option<std::path::PathBuf> = None;
 
     let walker = WalkDir::new(path)
         .follow_links(false)
@@ -245,6 +273,34 @@ pub fn ingest_path(path: &Path, limits: &ScanLimits) -> Result<IngestedBundle, I
                 }
             }
         }
+        let rel_lower = rel.to_ascii_lowercase();
+        if rel_lower.ends_with("electron framework.framework/electron framework")
+            || rel_lower.ends_with("electron framework.framework/versions/a/electron framework")
+            || rel_lower.ends_with("electron framework.framework/versions/current/electron framework")
+        {
+            electron_fw = Some(entry.path().to_path_buf());
+        } else if rel_lower.contains(".app/contents/macos/")
+            && !rel_lower.contains("helper")
+            && macos_main_exec.is_none()
+        {
+            macos_main_exec = Some(entry.path().to_path_buf());
+        } else if rel_lower.ends_with(".exe") && !rel_lower.contains("uninstall") {
+            if let Ok(m) = entry.metadata() {
+                candidate_exes.push((entry.path().to_path_buf(), m.len(), rel.clone()));
+            }
+        } else if !rel.contains('.') {
+            if let Ok(m) = entry.metadata() {
+                if m.len() >= 1024 {
+                    if let Ok(mut f) = fs::File::open(entry.path()) {
+                        use std::io::Read;
+                        let mut head = [0u8; 4];
+                        if f.read_exact(&mut head).is_ok() && is_executable_magic(&head) {
+                            candidate_exes.push((entry.path().to_path_buf(), m.len(), rel.clone()));
+                        }
+                    }
+                }
+            }
+        }
         if !should_keep_file(&rel) {
             skipped += 1;
             continue;
@@ -284,9 +340,28 @@ pub fn ingest_path(path: &Path, limits: &ScanLimits) -> Result<IngestedBundle, I
         ArtifactKind::WebBundle
     };
     let digest = hex::encode(hasher.finalize());
-    Ok(finalize_entries(
+    let mut bundle = finalize_entries(
         label, kind, digest, entries, skipped, truncated, warnings, limits,
-    ))
+    );
+    // Attach Layer-1 Electron binary audit (fuses + signing) when scanning an Electron app directory.
+    if let Some(fw) = electron_fw {
+        if let Ok(eb) = audit_electron_binary_files(&fw, macos_main_exec.as_deref()) {
+            if eb.fuses.found || eb.signing.format != "unknown" {
+                bundle.electron_binary = Some(eb);
+            }
+        }
+    } else if found_asar || !candidate_exes.is_empty() {
+        candidate_exes.sort_by_key(|a| std::cmp::Reverse(a.1));
+        for (exe_path, _sz, _rel) in candidate_exes.into_iter().take(3) {
+            if let Ok(eb) = audit_electron_binary_files(&exe_path, None) {
+                if eb.fuses.found {
+                    bundle.electron_binary = Some(eb);
+                    break;
+                }
+            }
+        }
+    }
+    Ok(bundle)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -402,6 +477,7 @@ pub fn finalize_entries(
         extension,
         lifecycle_scripts,
         native_binaries,
+        electron_binary: None,
         warnings,
         files_skipped,
         bytes_scanned,

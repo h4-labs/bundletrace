@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 2026-12-26
+
+- **Unified 2-Layer Electron Binary + `app.asar` Engine (`bt-ingest::electron_bin`, zero new dependencies):**
+  - Streaming 4 MiB chunked Electron Fuse v1 scanner (128-byte overlap, handles 200+ MiB binaries with constant RAM), universal Mach-O slice counting, `Electron/X.Y.Z` version extraction, `CVE-2026-70597` check (`< 39.8.8`, `< 40.9.0`, `< 41.2.1`), and hardening grade (`A+`/`A`/`B`/`C`/`D`/`F`).
+  - Seek-based offline Windows PE32/PE32+ `IMAGE_DIRECTORY_ENTRY_SECURITY` (`WIN_CERTIFICATE` PKCS#7 count) and macOS thin/Fat64 Mach-O `LC_CODE_SIGNATURE` inspection (SuperBlob, CodeDirectory `CS_ADHOC`/`CS_RUNTIME`, Team ID, Signing ID, and 5 injection entitlements).
+  - Auto-discovers host Electron binaries when scanning Electron app directories (prioritizing `Electron Framework` + main executable on macOS, or largest `.exe`/ELF next to `resources/app.asar`) and supports direct single-binary scanning.
+  - Emits deterministic Layer-1 & 2-layer rules: `BT-FUSE-001..007`, `BT-FUSE-CVE-001`, `BT-SIGN-001..002`, and **`BT-2LAYER-001`** (CRITICAL, distinguishing dual-layer exposure vs binary-hardened bypass).
+  - Rendered cleanly in Markdown (`## Electron Binary Audit (Layer 1)`) and zero-CDN HTML reports without breaking any official upstream schema (`0` errors across CycloneDX 1.7, SPDX 2.3, SARIF 2.1.0, OpenAPI 3.1).
+  - Added `20,000` `proptest` fuzz cases across `scan_electron_fuses_bytes` and `inspect_binary_signing_bytes` plus `end_to_end_unified_2layer_electron_dir_scan` CLI E2E test.
+- **macOS Release CI:** switched `build-macos` runner from `macos-15` to `macos-14` for both `aarch64-apple-darwin` and `x86_64-apple-darwin`.
+
 ## [0.7.0] - 2026-12-26
 
 - **Cross-file Electron IPC bridge pairing (`bt-js::ipc_graph`, `BT-IPC-003`):** pairs renderer/preload callers (`ipcRenderer.invoke`/`send`/`sendSync`) with main-process handlers (`ipcMain.handle`/`on`) across all modules in an `app.asar`, cross-links intra-procedural `BT-TAINT-*` chains seeded from `ipc:<channel>(...)`, and gates `BT-IPC-003` on payload-bearing handlers (`callback_param_count >= 2`, counting destructured params) or taint confirmation (clearing zero-argument hardcoded URL hits in `electron/fiddle` and `ytmdesktop`).

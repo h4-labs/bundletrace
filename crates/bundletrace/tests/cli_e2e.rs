@@ -134,3 +134,79 @@ fn end_to_end_scan_reconcile_diff_html_and_audit_cve() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn end_to_end_unified_2layer_electron_dir_scan() {
+    let tmp = std::env::temp_dir().join(format!("bt_e2e_2layer_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let res_dir = tmp.join("resources");
+    fs::create_dir_all(&res_dir).unwrap();
+
+    // Synthetic unsigned PE32+ Electron host binary with RunAsNode=1, AsarInt=0, OnlyAsar=0, Electron/39.8.7.
+    let mut exe = vec![0u8; 4096];
+    exe[0..2].copy_from_slice(b"MZ");
+    exe[0x3C..0x40].copy_from_slice(&0x40u32.to_le_bytes());
+    exe[0x40..0x44].copy_from_slice(b"PE\0\0");
+    exe[0x40 + 20..0x40 + 22].copy_from_slice(&240u16.to_le_bytes());
+    let opt = 0x40 + 24;
+    exe[opt..opt + 2].copy_from_slice(&0x020Bu16.to_le_bytes()); // PE32+
+    exe[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes());
+    let sentinel = bt_ingest::ELECTRON_FUSE_SENTINEL;
+    let foff = 512;
+    exe[foff..foff + sentinel.len()].copy_from_slice(sentinel);
+    exe[foff + sentinel.len()..foff + sentinel.len() + 10].copy_from_slice(b"\x01\x0810110001");
+    let ua = b"Chrome/130.0.0.0 Electron/39.8.7";
+    exe[1024..1024 + ua.len()].copy_from_slice(ua);
+    fs::write(tmp.join("FakeApp.exe"), &exe).unwrap();
+
+    // Synthetic app.asar with nodeIntegration: true.
+    let asar = bt_ingest::build_synthetic_asar(&[(
+        "main.js",
+        br#"const { BrowserWindow } = require('electron'); new BrowserWindow({ webPreferences: { nodeIntegration: true, contextIsolation: false } });"#,
+    )]);
+    fs::write(res_dir.join("app.asar"), asar).unwrap();
+
+    let out = Command::new(bin())
+        .args(["scan", tmp.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let rep: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rep["electron_binary"]["fuses"]["found"], true);
+    assert_eq!(
+        rep["electron_binary"]["fuses"]["electron_version"],
+        "39.8.7"
+    );
+    assert_eq!(
+        rep["electron_binary"]["fuses"]["vulnerable_cve_2026_70597"],
+        true
+    );
+    assert_eq!(rep["electron_binary"]["signing"]["format"], "pe");
+    assert_eq!(rep["electron_binary"]["signing"]["signed"], false);
+    let rules: Vec<&str> = rep["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["rule_id"].as_str())
+        .collect();
+    assert!(rules.contains(&"BT-FUSE-001"), "missing BT-FUSE-001: {rules:?}");
+    assert!(rules.contains(&"BT-FUSE-004"), "missing BT-FUSE-004: {rules:?}");
+    assert!(rules.contains(&"BT-FUSE-CVE-001"), "missing BT-FUSE-CVE-001: {rules:?}");
+    assert!(rules.contains(&"BT-SIGN-001"), "missing BT-SIGN-001: {rules:?}");
+    assert!(rules.contains(&"BT-2LAYER-001"), "missing BT-2LAYER-001: {rules:?}");
+
+    // Ensure SARIF export works cleanly with Layer-1 & 2-layer findings.
+    let sarif_out = Command::new(bin())
+        .args(["scan", tmp.to_str().unwrap(), "--format", "sarif"])
+        .output()
+        .unwrap();
+    assert!(sarif_out.status.success());
+    let sarif: Value = serde_json::from_slice(&sarif_out.stdout).unwrap();
+    assert_eq!(sarif["version"], "2.1.0");
+
+    let _ = fs::remove_dir_all(&tmp);
+}

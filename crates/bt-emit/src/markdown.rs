@@ -65,6 +65,38 @@ pub fn emit_markdown(report: &ScanReport) -> String {
         out.push('\n');
     }
 
+    if let Some(ref eb) = report.electron_binary {
+        out.push_str("## Electron Binary Audit (Layer 1)\n\n");
+        out.push_str(&format!(
+            "- **Fuses:** `{}` (grade `{}` · Electron `{}` · `CVE-2026-70597={}` · slices `{}`)\n",
+            eb.fuses.binary_path,
+            eb.fuses.grade,
+            eb.fuses.electron_version.as_deref().unwrap_or("unknown"),
+            if eb.fuses.vulnerable_cve_2026_70597 {
+                "vulnerable"
+            } else {
+                "ok"
+            },
+            eb.fuses.slice_count
+        ));
+        out.push_str(&format!(
+            "- **Signing:** `{}` (`{}` · signed `{}` · adhoc `{}` · hardened_runtime `{}` · team `{}`)\n",
+            eb.signing.binary_path,
+            eb.signing.format,
+            eb.signing.signed,
+            eb.signing.adhoc,
+            eb.signing.hardened_runtime,
+            eb.signing.team_id.as_deref().unwrap_or("-")
+        ));
+        if !eb.signing.injection_entitlements.is_empty() {
+            out.push_str(&format!(
+                "- **Injection entitlements:** `{}`\n",
+                eb.signing.injection_entitlements.join("`, `")
+            ));
+        }
+        out.push('\n');
+    }
+
     if !report.ipc_bridges.is_empty() {
         out.push_str("## Electron IPC Bridges (Cross-File Pairing)\n\n| Channel | Status | Callers | Handlers | Sender Check | Sink Hints |\n|---|---|---:|---:|---|---|\n");
         for b in report.ipc_bridges.iter().take(100) {

@@ -143,7 +143,9 @@ function renderTables(){
     }).join("") : "<tr><td colspan='5' class='sub'>No endpoints extracted.</td></tr>") + "</tbody>";
 
   const bridges = (R.ipc_bridges || []).slice(0, 300);
+  const ebBox = R.electron_binary ? `<div class="sub" style="margin-bottom:10px">Layer 1 Binary: <code>${esc(R.electron_binary.fuses?.binary_path)}</code> · grade <strong>${esc(R.electron_binary.fuses?.grade)}</strong> · Electron <code>${esc(R.electron_binary.fuses?.electron_version||"unknown")}</code> · ${esc(R.electron_binary.signing?.format)} signed=${esc(R.electron_binary.signing?.signed)} hr=${esc(R.electron_binary.signing?.hardened_runtime)}</div>` : "";
   document.getElementById("ipc-bridge-table").innerHTML =
+    (ebBox ? `<caption>${ebBox}</caption>` : "") +
     "<colgroup><col style='width:24%'><col style='width:14%'><col style='width:10%'><col style='width:10%'><col style='width:12%'><col style='width:30%'></colgroup>" +
     "<thead><tr><th>Channel</th><th>Status</th><th>Callers</th><th>Handlers</th><th>Sender Check</th><th>Sink Hints</th></tr></thead><tbody>" +
     (bridges.length ? bridges.map(b => "<tr><td><code>"+esc(b.channel)+"</code></td><td><code>"+esc(b.status)+"</code></td><td>"+esc((b.callers||[]).length)+"</td><td>"+esc((b.handlers||[]).length)+"</td><td>"+(b.has_sender_check?"yes":"no")+"</td><td>"+esc((b.sink_hints||[]).join(", ")||"-")+(b.taint_confirmed?" <span class='badge sev-high'>taint</span>":"")+"</td></tr>").join("") : "<tr><td colspan='6' class='sub'>No cross-file Electron IPC bridges paired.</td></tr>") + "</tbody>";
