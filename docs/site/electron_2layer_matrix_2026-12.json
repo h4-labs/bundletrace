@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-25T22:11:51Z",
-  "appsMatched": 11,
-  "totalApps": 11,
+  "generatedAt": "2026-12-26T00:41:42Z",
+  "appsMatched": 22,
+  "totalApps": 22,
   "rows": [
     {
       "repo": "electron/fiddle",
@@ -224,6 +224,30 @@
       }
     },
     {
+      "repo": "ferdium/ferdium-app",
+      "bundletraceTag": "v7.2.3",
+      "asarCensusTag": "v7.2.3",
+      "electronVersion": "43.3.0",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "ENABLED",
+      "onlyLoadFromAsar": "ENABLED",
+      "ipcChannels": 56,
+      "externalServices": 26,
+      "nativeOrWasmBins": 0,
+      "sourcemaps": 163,
+      "btCritical": 0,
+      "btHigh": 5,
+      "btRules": {
+        "BT-CRYPTO-001": 4,
+        "BT-CVE-001": 2,
+        "BT-SEC-001": 1,
+        "BT-IPC-001": 28,
+        "BT-MAP-001": 163,
+        "BT-SC-ENVDUMP-001": 1,
+        "BT-SC-UNICODE-001": 12
+      }
+    },
+    {
       "repo": "toeverything/AFFiNE",
       "bundletraceTag": "v0.27.4",
       "asarCensusTag": "v0.27.4",
@@ -236,11 +260,230 @@
       "nativeOrWasmBins": 1,
       "sourcemaps": 0,
       "btCritical": 0,
-      "btHigh": 2,
+      "btHigh": 1,
       "btRules": {
-        "BT-SC-UNICODE-001": 2,
+        "BT-SC-UNICODE-001": 1,
         "BT-POSTMSG-001": 9,
         "BT-SC-ENVDUMP-001": 5
+      }
+    },
+    {
+      "repo": "usebruno/bruno",
+      "bundletraceTag": "v4.4.0",
+      "asarCensusTag": "v4.4.0",
+      "electronVersion": "43.8.4",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 0,
+      "externalServices": 26,
+      "nativeOrWasmBins": 1,
+      "sourcemaps": 1240,
+      "btCritical": 0,
+      "btHigh": 0,
+      "btRules": {
+        "BT-CRYPTO-001": 4,
+        "BT-POSTMSG-001": 19,
+        "BT-MAP-001": 1240
+      }
+    },
+    {
+      "repo": "CherryHQ/cherry-studio",
+      "bundletraceTag": "v2.2.12",
+      "asarCensusTag": "v2.2.11",
+      "electronVersion": "45.8.2",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 4,
+      "externalServices": 94,
+      "nativeOrWasmBins": 0,
+      "sourcemaps": 0,
+      "btCritical": 0,
+      "btHigh": 0,
+      "btRules": {
+        "BT-AI-002": 5,
+        "BT-CRYPTO-001": 3,
+        "BT-POSTMSG-001": 17,
+        "BT-SC-CREDREAD-001": 1,
+        "BT-AI-001": 19,
+        "BT-SC-ENVDUMP-001": 12
+      }
+    },
+    {
+      "repo": "logseq/logseq",
+      "bundletraceTag": "2.0.4",
+      "asarCensusTag": "2.0.4",
+      "electronVersion": "42.11.16",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 16,
+      "externalServices": 49,
+      "nativeOrWasmBins": 1,
+      "sourcemaps": 0,
+      "btCritical": 0,
+      "btHigh": 0,
+      "btRules": {
+        "BT-CRYPTO-001": 5,
+        "BT-IPC-001": 3,
+        "BT-POSTMSG-001": 30,
+        "BT-AI-001": 14,
+        "BT-SC-ENVDUMP-001": 2
+      }
+    },
+    {
+      "repo": "laurent22/joplin",
+      "bundletraceTag": "v3.7.27",
+      "asarCensusTag": "v3.7.27",
+      "electronVersion": "42.11.18",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 60,
+      "externalServices": 50,
+      "nativeOrWasmBins": 5,
+      "sourcemaps": 53,
+      "btCritical": 0,
+      "btHigh": 11,
+      "btRules": {
+        "BT-CRYPTO-001": 20,
+        "BT-IPC-001": 15,
+        "BT-POSTMSG-001": 20,
+        "BT-MAP-001": 53,
+        "BT-SC-ENVDUMP-001": 6
+      }
+    },
+    {
+      "repo": "mifi/lossless-cut",
+      "bundletraceTag": "v3.70.2",
+      "asarCensusTag": "v3.70.2",
+      "electronVersion": "42.11.15",
+      "runAsNode": "DISABLED",
+      "asarIntegrityFuse": "ENABLED",
+      "onlyLoadFromAsar": "ENABLED",
+      "ipcChannels": 15,
+      "externalServices": 24,
+      "nativeOrWasmBins": 9,
+      "sourcemaps": 108,
+      "btCritical": 1,
+      "btHigh": 3,
+      "btRules": {
+        "BT-ELECTRON-001": 1,
+        "BT-ELECTRON-002": 1,
+        "BT-SEC-001": 2,
+        "BT-CRYPTO-001": 1,
+        "BT-IPC-001": 8,
+        "BT-POSTMSG-001": 5,
+        "BT-BIN-001": 3,
+        "BT-MAP-001": 108,
+        "BT-SC-ENVDUMP-001": 3
+      }
+    },
+    {
+      "repo": "standardnotes/app",
+      "bundletraceTag": "@standardnotes/desktop@3.203.0",
+      "asarCensusTag": "@standardnotes/desktop@3.203.0",
+      "electronVersion": "35.2.0",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 24,
+      "externalServices": 36,
+      "nativeOrWasmBins": 0,
+      "sourcemaps": 770,
+      "btCritical": 0,
+      "btHigh": 5,
+      "btRules": {
+        "BT-CRYPTO-001": 2,
+        "BT-SC-UNICODE-001": 4,
+        "BT-POSTMSG-001": 10,
+        "BT-MAP-001": 770,
+        "BT-SC-ENVDUMP-001": 2
+      }
+    },
+    {
+      "repo": "marktext/marktext",
+      "bundletraceTag": "v0.24.0",
+      "asarCensusTag": "v0.24.0",
+      "electronVersion": "45.0.0",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 8,
+      "externalServices": 52,
+      "nativeOrWasmBins": 0,
+      "sourcemaps": 0,
+      "btCritical": 0,
+      "btHigh": 0,
+      "btRules": {
+        "BT-CRYPTO-001": 1,
+        "BT-IPC-001": 3,
+        "BT-POSTMSG-001": 18,
+        "BT-SC-ENVDUMP-001": 1
+      }
+    },
+    {
+      "repo": "vercel/hyper",
+      "bundletraceTag": "v3.4.1",
+      "asarCensusTag": "v3.4.1",
+      "electronVersion": "20.3.6",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 21,
+      "externalServices": 3,
+      "nativeOrWasmBins": 4,
+      "sourcemaps": 9,
+      "btCritical": 0,
+      "btHigh": 2,
+      "btRules": {
+        "BT-CRYPTO-001": 4,
+        "BT-IPC-001": 3,
+        "BT-BIN-001": 4,
+        "BT-MAP-001": 9
+      }
+    },
+    {
+      "repo": "ytmdesktop/ytmdesktop",
+      "bundletraceTag": "v2.1.0",
+      "asarCensusTag": "v2.1.0",
+      "electronVersion": "45.0.0",
+      "runAsNode": "DISABLED",
+      "asarIntegrityFuse": "ENABLED",
+      "onlyLoadFromAsar": "ENABLED",
+      "ipcChannels": 83,
+      "externalServices": 0,
+      "nativeOrWasmBins": 0,
+      "sourcemaps": 0,
+      "btCritical": 0,
+      "btHigh": 1,
+      "btRules": {
+        "BT-CRYPTO-001": 1,
+        "BT-IPC-001": 12,
+        "BT-POSTMSG-001": 2,
+        "BT-SC-ENVDUMP-001": 2
+      }
+    },
+    {
+      "repo": "upscayl/upscayl",
+      "bundletraceTag": "v2.15.0",
+      "asarCensusTag": "v2.15.0",
+      "electronVersion": "27.3.10",
+      "runAsNode": "ENABLED",
+      "asarIntegrityFuse": "DISABLED",
+      "onlyLoadFromAsar": "DISABLED",
+      "ipcChannels": 5,
+      "externalServices": 23,
+      "nativeOrWasmBins": 0,
+      "sourcemaps": 337,
+      "btCritical": 0,
+      "btHigh": 1,
+      "btRules": {
+        "BT-CRYPTO-001": 2,
+        "BT-IPC-001": 2,
+        "BT-POSTMSG-001": 12,
+        "BT-MAP-001": 337
       }
     }
   ]

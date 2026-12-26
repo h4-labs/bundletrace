@@ -1,40 +1,34 @@
 {
-  "generatedAt": "2026-12-25T22:06:19Z",
-  "appsScanned": 11,
+  "generatedAt": "2026-12-26T00:41:42Z",
+  "appsScanned": 22,
   "skipped": [
     {
       "repo": "minbrowser/min",
       "tag": "v1.35.8",
-      "asset": "Min-v1.35.8-windows.zip",
-      "reason": "no_app_asar"
-    },
-    {
-      "repo": "ferdium/ferdium-app",
-      "tag": "v7.2.3",
-      "asset": "Ferdium-linux-7.2.3.tar.gz",
+      "asset": "min-1.35.8-amd64.deb",
       "reason": "no_app_asar"
     }
   ],
   "totals": {
-    "asarMiB": 630.99,
-    "jsParsed": 13968,
-    "wallMsSum": 3863.92,
-    "ipcChannels": 545,
-    "externalServices": 339,
-    "endpoints": 39,
-    "nativeBinaries": 13,
-    "unsignedNative": 0,
-    "cryptoAssets": 116,
-    "weakCrypto": 29
+    "asarMiB": 2308.54,
+    "jsParsed": 48185,
+    "wallMsSum": 11119.01,
+    "ipcChannels": 837,
+    "externalServices": 722,
+    "endpoints": 89,
+    "nativeBinaries": 33,
+    "unsignedNative": 7,
+    "cryptoAssets": 285,
+    "weakCrypto": 81
   },
   "apps": [
     {
       "repo": "electron/fiddle",
       "tag": "v0.39.0",
-      "asset": "Electron.Fiddle-darwin-x64-0.39.0.zip",
+      "asset": "electron-fiddle_0.39.0_amd64.deb",
       "asarBytes": 21928002,
       "asarSha256": "fb1e39dea466dae3c4b6717c52f66a74adabb927bd2bdbcd8e31c74cf4f1528a",
-      "wallMs": 242.0,
+      "wallMs": 247.24,
       "jsParsed": 89,
       "parseErrors": 17,
       "bundlers": [
@@ -70,10 +64,10 @@
     {
       "repo": "gitify-app/gitify",
       "tag": "v8.4.0",
-      "asset": "Gitify-8.4.0-universal-mac.zip",
+      "asset": "gitify_8.4.0_amd64.deb",
       "asarBytes": 7545142,
       "asarSha256": "db19d943143dc5517c020a9f14483b521ddfce06be049e92015d0a06fa96a945",
-      "wallMs": 78.29,
+      "wallMs": 78.17,
       "jsParsed": 269,
       "parseErrors": 0,
       "bundlers": [
@@ -108,10 +102,10 @@
     {
       "repo": "SpacingBat3/WebCord",
       "tag": "v5.0.3",
-      "asset": "WebCord-win32-x64-5.0.3.zip",
+      "asset": "webcord_5.0.3_amd64.deb",
       "asarBytes": 4990475,
       "asarSha256": "fc1e90829dabce218d56bf45bd2e1e2b95343c5e953c1373a25aa0d8fb4871bf",
-      "wallMs": 40.73,
+      "wallMs": 38.13,
       "jsParsed": 202,
       "parseErrors": 2,
       "bundlers": [
@@ -145,10 +139,10 @@
     {
       "repo": "sindresorhus/caprine",
       "tag": "v2.61.0",
-      "asset": "Caprine-2.61.0-mac.zip",
+      "asset": "caprine_2.61.0_amd64.deb",
       "asarBytes": 23424259,
       "asarSha256": "2127ef59c55752a00ed6dcd9b45e9740149f53fe48ade0da557bc03313cb61b7",
-      "wallMs": 103.25,
+      "wallMs": 107.41,
       "jsParsed": 3767,
       "parseErrors": 5,
       "bundlers": [
@@ -186,10 +180,10 @@
     {
       "repo": "triliumnext/Trilium",
       "tag": "v0.109.0",
-      "asset": "TriliumNotes-v0.109.0-linux-x64.zip",
+      "asset": "TriliumNotes-v0.109.0-linux-x64.deb",
       "asarBytes": 154477028,
       "asarSha256": "0db86b2869163ab8dbc7ea92e8e0577f41cf5c41c99ab3b5c6374a2740ea1fae",
-      "wallMs": 859.69,
+      "wallMs": 862.83,
       "jsParsed": 1702,
       "parseErrors": 0,
       "bundlers": [
@@ -227,10 +221,10 @@
     {
       "repo": "mattermost/desktop",
       "tag": "v6.4.3",
-      "asset": "mattermost-desktop-6.4.3-linux-x64.tar.gz",
+      "asset": "mattermost-desktop_6.4.3-1_amd64.deb",
       "asarBytes": 10666108,
       "asarSha256": "d0fd708af47f9c9a6c70bf0984392628bd91421589e4eb4de417c73a232cfceb",
-      "wallMs": 74.66,
+      "wallMs": 76.06,
       "jsParsed": 50,
       "parseErrors": 0,
       "bundlers": [
@@ -265,10 +259,10 @@
     {
       "repo": "jgraph/drawio-desktop",
       "tag": "v33.0.9",
-      "asset": "draw.io-33.0.9-windows.zip",
+      "asset": "drawio-amd64-33.0.9.deb",
       "asarBytes": 83585280,
       "asarSha256": "b4ace047e2c284714487d74e7d6c4b5f3632a8e4069d1facb92a2ccd9ecda6c1",
-      "wallMs": 923.02,
+      "wallMs": 953.71,
       "jsParsed": 662,
       "parseErrors": 0,
       "bundlers": [],
@@ -301,10 +295,10 @@
     {
       "repo": "RocketChat/Rocket.Chat.Electron",
       "tag": "4.20.0",
-      "asset": "rocketchat-4.20.0-linux-x64.tar.gz",
+      "asset": "rocketchat-4.20.0-linux-amd64.deb",
       "asarBytes": 108378318,
       "asarSha256": "1628c155f24307a0419fecd653d0b024aa5c496afe8ddd3bb512ba17b146eb66",
-      "wallMs": 301.44,
+      "wallMs": 303.57,
       "jsParsed": 3319,
       "parseErrors": 23,
       "bundlers": [
@@ -344,10 +338,10 @@
     {
       "repo": "bitwarden/clients",
       "tag": "desktop-v2026.11.2",
-      "asset": "oss-bitwarden_2026.11.2_x64.tar.gz",
+      "asset": "oss-Bitwarden-2026.11.2-amd64.deb",
       "asarBytes": 96905991,
       "asarSha256": "a1731d191cfad7f765656c2a9a983c883572298eaa9537ee790a97871e3046c9",
-      "wallMs": 464.97,
+      "wallMs": 478.85,
       "jsParsed": 102,
       "parseErrors": 19,
       "bundlers": [
@@ -383,10 +377,10 @@
     {
       "repo": "Eugeny/tabby",
       "tag": "v1.0.238",
-      "asset": "tabby-1.0.238-linux-x64.tar.gz",
+      "asset": "tabby-1.0.238-linux-x64.deb",
       "asarBytes": 30921827,
       "asarSha256": "bfe035af8a7d2465b773a3c376d2f9716412f45263c27c008019cbe592b17bb4",
-      "wallMs": 197.73,
+      "wallMs": 198.05,
       "jsParsed": 2405,
       "parseErrors": 2,
       "bundlers": [
@@ -421,12 +415,51 @@
       "warningsCount": 0
     },
     {
+      "repo": "ferdium/ferdium-app",
+      "tag": "v7.2.3",
+      "asset": "Ferdium-linux-7.2.3-amd64.deb",
+      "asarBytes": 180607305,
+      "asarSha256": "9d4e1864e014bbde9a7bd6b6274e41a177c163dfc9bb0848e274a14e8419c691",
+      "wallMs": 426.38,
+      "jsParsed": 4741,
+      "parseErrors": 13,
+      "bundlers": [],
+      "components": 179,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 5,
+      "externalServices": 26,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 56,
+      "cryptoAssets": 7,
+      "weakCrypto": 4,
+      "findingsTotal": 211,
+      "sevCounts": {
+        "critical": 0,
+        "high": 5,
+        "medium": 30,
+        "low": 176,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 4,
+        "BT-CVE-001": 2,
+        "BT-SEC-001": 1,
+        "BT-IPC-001": 28,
+        "BT-MAP-001": 163,
+        "BT-SC-ENVDUMP-001": 1,
+        "BT-SC-UNICODE-001": 12
+      },
+      "warningsCount": 1461
+    },
+    {
       "repo": "toeverything/AFFiNE",
       "tag": "v0.27.4",
-      "asset": "affine-0.27.4-stable-linux-x64.zip",
+      "asset": "affine-0.27.4-stable-linux-x64.deb",
       "asarBytes": 118820869,
       "asarSha256": "1243309e10275f76f311d4b0aaaa4308cc86fc331f32c24160b2a25c2c7755aa",
-      "wallMs": 578.14,
+      "wallMs": 636.35,
       "jsParsed": 1401,
       "parseErrors": 1,
       "bundlers": [],
@@ -440,20 +473,413 @@
       "ipcChannels": 17,
       "cryptoAssets": 16,
       "weakCrypto": 0,
-      "findingsTotal": 16,
+      "findingsTotal": 15,
       "sevCounts": {
         "critical": 0,
-        "high": 2,
+        "high": 1,
         "medium": 9,
         "low": 5,
         "info": 0
       },
       "ruleCounts": {
-        "BT-SC-UNICODE-001": 2,
+        "BT-SC-UNICODE-001": 1,
         "BT-POSTMSG-001": 9,
         "BT-SC-ENVDUMP-001": 5
       },
       "warningsCount": 0
+    },
+    {
+      "repo": "usebruno/bruno",
+      "tag": "v4.4.0",
+      "asset": "bruno_4.4.0_amd64_linux.deb",
+      "asarBytes": 245692438,
+      "asarSha256": "c884a229ea5d65197c5accebc72731d5c78884196f45d97710428c7afccb5b24",
+      "wallMs": 490.97,
+      "jsParsed": 2800,
+      "parseErrors": 0,
+      "bundlers": [
+        "esbuild"
+      ],
+      "components": 164,
+      "nativeBinaries": 1,
+      "unsignedNative": 0,
+      "endpoints": 0,
+      "externalServices": 26,
+      "aiProviderHosts": 2,
+      "mcpHosts": 0,
+      "ipcChannels": 0,
+      "cryptoAssets": 19,
+      "weakCrypto": 4,
+      "findingsTotal": 1263,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 23,
+        "low": 1240,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 4,
+        "BT-POSTMSG-001": 19,
+        "BT-MAP-001": 1240
+      },
+      "warningsCount": 2283
+    },
+    {
+      "repo": "CherryHQ/cherry-studio",
+      "tag": "v2.2.12",
+      "asset": "Cherry-Studio-2.2.12-linux-x64.deb",
+      "asarBytes": 244239221,
+      "asarSha256": "554df2e6a6bed6aee4963137464563ca414eff8aa725dad5f35b416e578cbe50",
+      "wallMs": 637.81,
+      "jsParsed": 4867,
+      "parseErrors": 0,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 289,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 15,
+      "externalServices": 94,
+      "aiProviderHosts": 9,
+      "mcpHosts": 1,
+      "ipcChannels": 4,
+      "cryptoAssets": 41,
+      "weakCrypto": 3,
+      "findingsTotal": 57,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 26,
+        "low": 15,
+        "info": 16
+      },
+      "ruleCounts": {
+        "BT-AI-002": 5,
+        "BT-CRYPTO-001": 3,
+        "BT-POSTMSG-001": 17,
+        "BT-SC-CREDREAD-001": 1,
+        "BT-AI-001": 19,
+        "BT-SC-ENVDUMP-001": 12
+      },
+      "warningsCount": 607
+    },
+    {
+      "repo": "logseq/logseq",
+      "tag": "2.0.4",
+      "asset": "Logseq-linux-x86_64-2.0.4.zip",
+      "asarBytes": 191012620,
+      "asarSha256": "d7f8d69ca94eb2ed386012f3ec55c71fd0d21eb5cbd053d0bd5271db42c304ae",
+      "wallMs": 1420.45,
+      "jsParsed": 2042,
+      "parseErrors": 3,
+      "bundlers": [
+        "esbuild",
+        "parcel",
+        "webpack"
+      ],
+      "components": 497,
+      "nativeBinaries": 1,
+      "unsignedNative": 0,
+      "endpoints": 10,
+      "externalServices": 49,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 16,
+      "cryptoAssets": 31,
+      "weakCrypto": 5,
+      "findingsTotal": 54,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 38,
+        "low": 4,
+        "info": 12
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 5,
+        "BT-IPC-001": 3,
+        "BT-POSTMSG-001": 30,
+        "BT-AI-001": 14,
+        "BT-SC-ENVDUMP-001": 2
+      },
+      "warningsCount": 0
+    },
+    {
+      "repo": "laurent22/joplin",
+      "tag": "v3.7.27",
+      "asset": "Joplin-3.7.27.deb",
+      "asarBytes": 233887793,
+      "asarSha256": "898148a20ec85ccfcdbdd655f3ef776a9c1ddec36638513d998cc5871e6bb432",
+      "wallMs": 1720.23,
+      "jsParsed": 3162,
+      "parseErrors": 83,
+      "bundlers": [
+        "esbuild"
+      ],
+      "components": 379,
+      "nativeBinaries": 5,
+      "unsignedNative": 0,
+      "endpoints": 6,
+      "externalServices": 50,
+      "aiProviderHosts": 1,
+      "mcpHosts": 0,
+      "ipcChannels": 60,
+      "cryptoAssets": 36,
+      "weakCrypto": 23,
+      "findingsTotal": 114,
+      "sevCounts": {
+        "critical": 0,
+        "high": 11,
+        "medium": 44,
+        "low": 59,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 20,
+        "BT-IPC-001": 15,
+        "BT-POSTMSG-001": 20,
+        "BT-MAP-001": 53,
+        "BT-SC-ENVDUMP-001": 6
+      },
+      "warningsCount": 80
+    },
+    {
+      "repo": "mifi/lossless-cut",
+      "tag": "v3.70.2",
+      "asset": "LosslessCut-linux-x64.tar.bz2",
+      "asarBytes": 83738235,
+      "asarSha256": "07e14e993157635e4f4b5a4b9ed5477939bd653a72df6ff83cda089fe66fc14d",
+      "wallMs": 433.57,
+      "jsParsed": 2065,
+      "parseErrors": 2,
+      "bundlers": [
+        "esbuild"
+      ],
+      "components": 509,
+      "nativeBinaries": 9,
+      "unsignedNative": 3,
+      "endpoints": 0,
+      "externalServices": 24,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 15,
+      "cryptoAssets": 7,
+      "weakCrypto": 1,
+      "findingsTotal": 132,
+      "sevCounts": {
+        "critical": 1,
+        "high": 3,
+        "medium": 14,
+        "low": 114,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-ELECTRON-001": 1,
+        "BT-ELECTRON-002": 1,
+        "BT-SEC-001": 2,
+        "BT-CRYPTO-001": 1,
+        "BT-IPC-001": 8,
+        "BT-POSTMSG-001": 5,
+        "BT-BIN-001": 3,
+        "BT-MAP-001": 108,
+        "BT-SC-ENVDUMP-001": 3
+      },
+      "warningsCount": 108
+    },
+    {
+      "repo": "standardnotes/app",
+      "tag": "@standardnotes/desktop@3.203.0",
+      "asset": "standard-notes-3.203.0-linux-amd64.deb",
+      "asarBytes": 212049366,
+      "asarSha256": "f9d203a31852fc606bc5a4ed307bd2a50b3eb39baef820e422c8e1c56db9e048",
+      "wallMs": 822.88,
+      "jsParsed": 4068,
+      "parseErrors": 158,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 524,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 7,
+      "externalServices": 36,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 24,
+      "cryptoAssets": 8,
+      "weakCrypto": 4,
+      "findingsTotal": 788,
+      "sevCounts": {
+        "critical": 0,
+        "high": 5,
+        "medium": 11,
+        "low": 772,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 2,
+        "BT-SC-UNICODE-001": 4,
+        "BT-POSTMSG-001": 10,
+        "BT-MAP-001": 770,
+        "BT-SC-ENVDUMP-001": 2
+      },
+      "warningsCount": 2426
+    },
+    {
+      "repo": "marktext/marktext",
+      "tag": "v0.24.0",
+      "asset": "marktext-linux-0.24.0.deb",
+      "asarBytes": 179767484,
+      "asarSha256": "1fa339011d1b908d97d627bc30d02ba40da0299fe2bfaec00ce949d8bafb80ff",
+      "wallMs": 609.14,
+      "jsParsed": 4734,
+      "parseErrors": 6,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 470,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 2,
+      "externalServices": 52,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 8,
+      "cryptoAssets": 1,
+      "weakCrypto": 1,
+      "findingsTotal": 23,
+      "sevCounts": {
+        "critical": 0,
+        "high": 0,
+        "medium": 22,
+        "low": 1,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 1,
+        "BT-IPC-001": 3,
+        "BT-POSTMSG-001": 18,
+        "BT-SC-ENVDUMP-001": 1
+      },
+      "warningsCount": 496
+    },
+    {
+      "repo": "vercel/hyper",
+      "tag": "v3.4.1",
+      "asset": "hyper_3.4.1_amd64.deb",
+      "asarBytes": 14187157,
+      "asarSha256": "e40805fa7b4115418b68034bd84b681faed76cd86fad6f3e84d965c1989e1a02",
+      "wallMs": 88.45,
+      "jsParsed": 1885,
+      "parseErrors": 0,
+      "bundlers": [
+        "webpack"
+      ],
+      "components": 219,
+      "nativeBinaries": 4,
+      "unsignedNative": 4,
+      "endpoints": 0,
+      "externalServices": 3,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 21,
+      "cryptoAssets": 5,
+      "weakCrypto": 4,
+      "findingsTotal": 20,
+      "sevCounts": {
+        "critical": 0,
+        "high": 2,
+        "medium": 5,
+        "low": 13,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 4,
+        "BT-IPC-001": 3,
+        "BT-BIN-001": 4,
+        "BT-MAP-001": 9
+      },
+      "warningsCount": 9
+    },
+    {
+      "repo": "ytmdesktop/ytmdesktop",
+      "tag": "v2.1.0",
+      "asset": "youtube-music-desktop-app_2.1.0_amd64.deb",
+      "asarBytes": 6519593,
+      "asarSha256": "357b103f5d82f54011165238dd4b42c57ce3b9dfadb935a9074e99f10bed79c9",
+      "wallMs": 59.61,
+      "jsParsed": 22,
+      "parseErrors": 0,
+      "bundlers": [],
+      "components": 23,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 1,
+      "externalServices": 0,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 83,
+      "cryptoAssets": 3,
+      "weakCrypto": 1,
+      "findingsTotal": 17,
+      "sevCounts": {
+        "critical": 0,
+        "high": 1,
+        "medium": 14,
+        "low": 2,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 1,
+        "BT-IPC-001": 12,
+        "BT-POSTMSG-001": 2,
+        "BT-SC-ENVDUMP-001": 2
+      },
+      "warningsCount": 0
+    },
+    {
+      "repo": "upscayl/upscayl",
+      "tag": "v2.15.0",
+      "asset": "upscayl-2.15.0-linux.deb",
+      "asarBytes": 167338554,
+      "asarSha256": "cacd78fb13abe1352df610056d347118585f9c5fd96520d4431806a2079f4cef",
+      "wallMs": 429.15,
+      "jsParsed": 3831,
+      "parseErrors": 38,
+      "bundlers": [
+        "esbuild",
+        "webpack"
+      ],
+      "components": 290,
+      "nativeBinaries": 0,
+      "unsignedNative": 0,
+      "endpoints": 4,
+      "externalServices": 23,
+      "aiProviderHosts": 0,
+      "mcpHosts": 0,
+      "ipcChannels": 5,
+      "cryptoAssets": 11,
+      "weakCrypto": 2,
+      "findingsTotal": 353,
+      "sevCounts": {
+        "critical": 0,
+        "high": 1,
+        "medium": 15,
+        "low": 337,
+        "info": 0
+      },
+      "ruleCounts": {
+        "BT-CRYPTO-001": 2,
+        "BT-IPC-001": 2,
+        "BT-POSTMSG-001": 12,
+        "BT-MAP-001": 337
+      },
+      "warningsCount": 967
     }
   ]
 }

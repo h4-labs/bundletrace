@@ -1,57 +1,51 @@
-# Public OSS Electron `app.asar` Corpus (`2026-12-25`, `n=11`)
+# Public OSS Electron `app.asar` Corpus (`2026-12-26`, `n=22`)
 
-Offline read-only scan executed with `bundletrace --release` (`oxc-0.164.0`, zero binary execution, zero network calls during scanning) across `resources/app.asar` extracted from **11 official public OSS Electron release archives**. Two targets (`minbrowser/min@v1.35.8`, `ferdium/ferdium-app@v7.2.3`) were skipped because their selected Linux/Windows archives did not ship a standalone `resources/app.asar`.
+Offline read-only scan executed with `bundletrace 0.5.0 --release` (`oxc-0.164.0`, zero binary execution, zero network calls during scanning) across `resources/app.asar` extracted from **22 official public OSS Electron release archives** (`.zip`, `.tar.gz`, `.tar.bz2`, `.deb` via `dpkg-deb --fsys-tarfile`, and `.AppImage` via `7z`). One target (`minbrowser/min@v1.35.8`) did not ship a standalone `resources/app.asar` in the selected `.deb`.
 
-- **Data file:** [`electron_asar_corpus_2026-12.json`](electron_asar_corpus_2026-12.json) · [Interactive Explorer](https://h4-labs.github.io/bundletrace/)
+- **Data files:** [`electron_asar_corpus_2026-12.json`](electron_asar_corpus_2026-12.json) · [`electron-2layer-matrix-2026-12.md`](electron-2layer-matrix-2026-12.md) · [Interactive Explorer](https://h4-labs.github.io/bundletrace/)
 - **Reproduce:**
   ```bash
   python3 scripts/run_electron_corpus.py \
     --bin target/release/bundletrace \
     --cache-dir /tmp/bt-corpus/electron \
     --out-json docs/electron_asar_corpus_2026-12.json
+  python3 scripts/cross_audit_electron.py
   ```
 
-## Aggregate Metrics
+## Aggregate Metrics (`v0.5.0`)
 
 | Metric | Value |
 |---|---:|
-| Electron `app.asar` archives scanned | `11` (`2` skipped) |
-| Total `app.asar` bytes | `630.99 MiB` |
-| JS/TS files parsed | `13,968` |
-| Sum of per-artifact wall-clock scan time | `3,863.92 ms` (`3.86 s`, `163.3 MiB/s`) |
-| IPC channels extracted (`ipcMain` / `ipcRenderer` / `contextBridge`) | `545` |
-| External hosts (`services`) / endpoints | `339` / `39` |
-| Native / WASM binaries inside `app.asar` (`unsigned PE/Mach-O`) | `13` (`0`) |
-| Cryptographic assets (`weak`) | `116` (`29`) |
+| Electron `app.asar` archives scanned | `22` (`1` skipped) |
+| Total `app.asar` bytes | `2,308.54 MiB` (`2.25 GiB`) |
+| JS/TS files parsed | `48,185` |
+| Sum of per-artifact wall-clock scan time | `11,119.01 ms` (`11.12 s`, `207.6 MiB/s`) |
+| IPC channels extracted (`ipcMain` / `ipcRenderer` / `contextBridge`) | `837` |
+| External hosts (`services`) / endpoints | `722` / `89` |
+| Native / WASM binaries inside `app.asar` (`unsigned PE/Mach-O`) | `33` (`7`) |
+| Cryptographic assets (`weak`) | `285` (`81`) |
+| Matched with `asar-census` Fuse v1 scorecard | `22 / 22` |
 | Crashes / panics | `0` |
 
-## Per-App Summary (Cross-Referenced With Binary Fuse Auditing)
+## Per-App Summary (`22 / 22` Matched With `asar-census`)
 
-| Repository | Tag | `app.asar` | Wall ms | JS | IPC | Hosts | Ep | Bin | Maps | Crit | High |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `bitwarden/clients` | `desktop-v2026.11.2` | `92.4 MiB` | `465` | `102` | `91` | `48` | `1` | `4` | `7` | `0` | `0` |
-| `gitify-app/gitify` | `v8.4.0` | `7.2 MiB` | `78` | `269` | `5` | `0` | `0` | `0` | `58` | `0` | `0` |
-| `SpacingBat3/WebCord` | `v5.0.3` | `4.8 MiB` | `41` | `202` | `20` | `43` | `1` | `0` | `3` | `0` | `0` |
-| `mattermost/desktop` | `v6.4.3` | `10.2 MiB` | `75` | `50` | `113` | `10` | `0` | `0` | `0` | `0` | `1` |
-| `electron/fiddle` | `v0.39.0` | `20.9 MiB` | `242` | `89` | `22` | `26` | `2` | `0` | `1` | `0` | `1` |
-| `jgraph/drawio-desktop` | `v33.0.9` | `79.7 MiB` | `923` | `662` | `29` | `58` | `0` | `0` | `0` | `0` | `1` |
-| `sindresorhus/caprine` | `v2.61.0` | `22.3 MiB` | `103` | `3,767` | `4` | `18` | `0` | `0` | `213` | `0` | `2` |
-| `Eugeny/tabby` | `v1.0.238` | `29.5 MiB` | `198` | `2,405` | `26` | `19` | `0` | `0` | `0` | `0` | `2` |
-| `toeverything/AFFiNE` | `v0.27.4` | `113.3 MiB` | `578` | `1,401` | `17` | `32` | `17` | `1` | `0` | `0` | `2` |
-| `triliumnext/Trilium` | `v0.109.0` | `147.3 MiB` | `860` | `1,702` | `147` | `63` | `18` | `8` | `0` | `0` | `6` |
-| `RocketChat/Rocket.Chat.Electron` | `4.20.0` | `103.4 MiB` | `301` | `3,319` | `71` | `22` | `0` | `0` | `519` | `6` | `11` |
+See [`electron-2layer-matrix-2026-12.md`](electron-2layer-matrix-2026-12.md) for the full joined Fuse v1 + `app.asar` table (`RunAsNode`, `AsarInt`, `OnlyAsar`, IPC, hosts, native bins, sourcemaps, and `Crit / High`).
 
-## Real-World False-Positive Fixes Driven by This Corpus
+## Real-World Precision Fixes Driven by This Corpus
 
-Auditing every `critical` and `high` finding directly against the `app.asar` source bytes caught two concrete false positives in `v0.2.0` (both fixed in `v0.3.0`):
+1. **RGI subdivision flag emoji exemption (`bt-js::unicode`, `v0.5.0`):** `U+1F3F4 … U+E007F` flag tag sequences (e.g., England/Scotland/Wales emoji) previously triggered `BT-SC-UNICODE-001` (`tag-plane-smuggling U+E0067`) inside `logseq`, `marktext`, `AFFiNE`, and bundled `zod` tests. Exempting valid flag sequences cleared `logseq` (`2 -> 0`), `marktext` (`1 -> 0`), `AFFiNE` (`2 -> 1`), and `lossless-cut` (`5 -> 3` highs) while keeping tag-plane smuggling outside flag sequences `HIGH`.
+2. **CLDR / `intl-displaynames` locale-data awareness (`bt-js::unicode`, `v0.5.0`):** downgraded `bidi-override` inside `/locale-data/` and `intl-displaynames` paths to `LOW`/`heuristic` (`ferdium/ferdium-app` `17 -> 5` highs) without hiding them.
+3. **Prior `v0.3.0` fixes preserved:** `sk-SK` locale chunk FP (`triliumnext/Trilium`) and 3-arg local `createCipher(key, bits, bool)` helper FP (`bitwarden/clients`: `0` critical / `0` high).
 
-1. **`triliumnext/Trilium` `BT-SEC-001` (`sk-SK` locale chunk):** the regex `\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b` matched a 23-character Slovak locale chunk filename (`./sk-SK-*.js`). Tightened to require `>= 40` alphanumeric characters for bare `sk-` keys or `>= 32` characters after `sk-proj-`/`sk-ant-`.
-2. **`bitwarden/clients` `BT-CRYPTO-001` (`node-forge` helper):** bare 3-argument helper calls `createCipher(key, bits, true/false)` in `main.js:64959,64996` matched Node's deprecated `crypto.createCipher`. Narrowed to `*.crypto.createCipher` or 2-argument `createCipher("<alg>", pw)` — preserving real `node_modules/conf/index.js:138` hits in `Eugeny/tabby@v1.0.238` while clearing `bitwarden/clients` to `0` critical / `0` high.
+## Notable Verified Observations (Not Claimed as Exploits)
 
-## Verified Signals Requiring Maintainer Context (Not Claimed as Exploits)
-
-- **`RocketChat/Rocket.Chat.Electron@4.20.0`:** 6 `new electron.BrowserWindow({...})` calls (`screenPickerWindow`, `documentViewerWindow`, `downloadsWindow`, `logViewerWindow`, `settingsWindow`, `videoCallWindow`) set `nodeIntegration: true` and `contextIsolation: false` (`app/main.js` lines `6841`, `10899`, `11601`, `12288`, `15905`, `17506`), plus `node_modules/@ewsjs/xhr` (`axios@1.6.0`, `CVE-2024-39338`) and `node_modules/archiver-utils` (`lodash@4.17.15`, `CVE-2021-23337`).
-- **`triliumnext/Trilium@v0.109.0`:** `main.mjs:30` routes an `ipc:open-path` argument into `shell.openPath(...)` (review upstream path constraints).
-- **`sindresorhus/caprine@v2.61.0`:** `node_modules/facebook-locales/package.json` pins `lodash@4.17.10` (`CVE-2021-23337`).
-- **`toeverything/AFFiNE@v0.27.4` & `jgraph/drawio-desktop@v33.0.9`:** `BT-SC-UNICODE-001` hits (`U+E0067` tag character commonly used in flag emoji sequences and `U+202C`/`U+202A` bidi lookup tables) require offset inspection and are not claimed as malicious.
-- **`BT-IPC-001` in minified main bundles:** intra-procedural checks flag handlers that delegate origin validation to an external helper function outside the inline callback body (e.g., `bitwarden/clients` `main.js`).
+- **AI Desktop & API Clients:**
+  - `CherryHQ/cherry-studio@v2.2.12` (`232.9 MiB`, `4,867` JS in `638 ms`): references `8+` AI provider hosts (`api.anthropic.com`, `api.openai.com`, `api.deepseek.com`, `api.fireworks.ai`, `api.groq.com`, `api.mistral.ai`, `api.x.ai`, `generativelanguage.googleapis.com`), `5` `dangerouslyAllowBrowser: true` calls (`BT-AI-002`), and both `@modelcontextprotocol/sdk` and `@cursor/sdk` MCP transports (`StreamableHTTP`, `SSE`, `Stdio`, `/.well-known/oauth-protected-resource`); binary fuses remain unhardened (`RunAsNode=ENABLED`, `AsarInt=DISABLED`, `OnlyAsar=DISABLED`).
+  - `usebruno/bruno@v4.4.0` (`234.3 MiB`, `491 ms` = `477 MiB/s`): `0` critical / `0` high, ships `1,240` sourcemaps, references `api.anthropic.com` and `api.openai.com`, and keeps `RunAsNode=ENABLED` / `AsarInt=DISABLED`.
+  - `logseq/logseq@2.0.4` (`182.2 MiB`): `0` critical / `0` high, bundles `@modelcontextprotocol/sdk` transports (`StreamableHTTP`, `SSE`, `Stdio`, `/.well-known/oauth-protected-resource`).
+- **2-Layer Contrast (Binary Fuses vs Inside `app.asar`):**
+  - `bitwarden/clients@desktop-v2026.11.2` and `gitify-app/gitify@v8.4.0` pass binary fuses (`RunAsNode=OFF`, `AsarInt=ON`, `OnlyAsar=ON`) and return `0` critical / `0` high inside `app.asar`.
+  - `RocketChat/Rocket.Chat.Electron@4.20.0` passes the same binary fuses yet ships `519` sourcemaps, 6 `BrowserWindow` constructors with `nodeIntegration: true` / `contextIsolation: false` (`app/main.js`), `axios@1.6.0` (`CVE-2024-39338`), and `lodash@4.17.15` (`CVE-2021-23337`).
+  - `mifi/lossless-cut@v3.70.2` passes binary fuses (`RunAsNode=OFF`, `AsarInt=ON`, `OnlyAsar=ON`) yet sets `nodeIntegration: true` / `contextIsolation: false` (`out/main/index.js:2412`), ships `3` unsigned `@electron-internal/extract-zip` `.node` addons, and accidentally bundles `zod/src/*/tests/string.test.ts` test fixtures (containing synthetic JWT test strings — not leaked production credentials).
+- **Unsigned Native Addons Inside `app.asar` (`7` total):** `vercel/hyper@v3.4.1` (`4`: `fsevents.node` + 3 `native-reg` win32 `.node` addons) and `mifi/lossless-cut@v3.70.2` (`3`: `@electron-internal/extract-zip` macOS/Windows `.node` addons).
+- **Redacted Signals Requiring Manual Context:** `ferdium/ferdium-app@v7.2.3` contains a hardcoded 248-char JWT literal in `internal-server/app/Controllers/Http/UserController.js:1` (value redacted, never decoded/disclosed — may be a local/dummy server token); `standardnotes/app` embeds `MD5` ×2 and 3 bidi controls in markdown editors; `laurent22/joplin@v3.7.27` embeds `MD5` ×11 (`main.bundle.js`, `main-html.bundle.js`, `prebuild-install`).

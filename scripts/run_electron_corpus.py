@@ -34,6 +34,17 @@ ELECTRON_REPOS = [
     "Eugeny/tabby",
     "ferdium/ferdium-app",
     "toeverything/AFFiNE",
+    # Wave 2: API clients, AI desktop clients, encrypted comms, dev/notes tools
+    "usebruno/bruno",
+    "CherryHQ/cherry-studio",
+    "logseq/logseq",
+    "laurent22/joplin",
+    "mifi/lossless-cut",
+    "standardnotes/app",
+    "marktext/marktext",
+    "vercel/hyper",
+    "ytmdesktop/ytmdesktop",
+    "upscayl/upscayl",
 ]
 
 
@@ -49,7 +60,7 @@ def gh_json(url: str, token: str | None) -> dict | None:
         return None
 
 
-def pick_asset(assets: list[dict], max_bytes: int = 260 * 1024 * 1024) -> dict | None:
+def pick_asset(assets: list[dict], max_bytes: int = 380 * 1024 * 1024) -> dict | None:
     scored: list[tuple[int, dict]] = []
     for a in assets:
         name = str(a.get("name") or "").lower()
@@ -61,6 +72,12 @@ def pick_asset(assets: list[dict], max_bytes: int = 260 * 1024 * 1024) -> dict |
         if name.endswith((".tar.gz", ".tgz")):
             if any(k in name for k in ("linux", "x64", "x86_64", "amd64")):
                 scored.append((10, a))
+        elif name.endswith(".deb"):
+            if "arm" not in name and ("amd64" in name or "x64" in name or "x86_64" in name or not any(x in name for x in ("i386", "ia32"))):
+                scored.append((12, a))
+        elif name.endswith((".tar.bz2", ".tar.xz")):
+            if any(k in name for k in ("linux", "x64", "x86_64", "amd64")):
+                scored.append((11, a))
         elif name.endswith(".zip"):
             if "linux" in name and any(k in name for k in ("x64", "x86_64", "amd64")):
                 scored.append((9, a))
@@ -68,13 +85,16 @@ def pick_asset(assets: list[dict], max_bytes: int = 260 * 1024 * 1024) -> dict |
                 scored.append((7, a))
             elif any(k in name for k in ("darwin", "mac", "macos")):
                 scored.append((6, a))
+        elif name.endswith(".appimage"):
+            if any(k in name for k in ("x86_64", "amd64", "x64")) or "arm" not in name:
+                scored.append((8, a))
     if not scored:
         return None
     scored.sort(key=lambda x: (-x[0], int(x[1].get("size") or 0)))
     return scored[0][1]
 
 
-def download(url: str, dest: str, max_bytes: int = 260 * 1024 * 1024) -> bool:
+def download(url: str, dest: str, max_bytes: int = 380 * 1024 * 1024) -> bool:
     req = urllib.request.Request(url, headers={"User-Agent": "bundletrace-electron-corpus/0.3 (read-only)"})
     try:
         with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as fh:
@@ -96,7 +116,7 @@ def download(url: str, dest: str, max_bytes: int = 260 * 1024 * 1024) -> bool:
         return False
 
 
-def extract_app_asar(archive_path: str, out_asar: str, max_asar_bytes: int = 160 * 1024 * 1024) -> bool:
+def extract_app_asar(archive_path: str, out_asar: str, max_asar_bytes: int = 250 * 1024 * 1024) -> bool:
     lower = archive_path.lower()
     if lower.endswith(".zip"):
         with zipfile.ZipFile(archive_path, "r") as zf:
@@ -109,8 +129,9 @@ def extract_app_asar(archive_path: str, out_asar: str, max_asar_bytes: int = 160
                         dst.write(src.read(max_asar_bytes + 1))
                     return os.path.getsize(out_asar) <= max_asar_bytes
         return False
-    if lower.endswith((".tar.gz", ".tgz")):
-        with tarfile.open(archive_path, "r:gz") as tf:
+    if lower.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")):
+        mode = "r:gz" if lower.endswith((".tar.gz", ".tgz")) else ("r:bz2" if lower.endswith(".tar.bz2") else "r:xz")
+        with tarfile.open(archive_path, mode) as tf:
             for m in tf.getmembers():
                 if not m.isfile():
                     continue
@@ -124,6 +145,49 @@ def extract_app_asar(archive_path: str, out_asar: str, max_asar_bytes: int = 160
                     with src, open(out_asar, "wb") as dst:
                         dst.write(src.read(max_asar_bytes + 1))
                     return os.path.getsize(out_asar) <= max_asar_bytes
+        return False
+    if lower.endswith(".deb"):
+        import io
+        fsys = subprocess.Popen(["dpkg-deb", "--fsys-tarfile", archive_path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            with tarfile.open(fileobj=fsys.stdout, mode="r|") as tf:
+                for m in tf:
+                    if not m.isfile():
+                        continue
+                    norm = m.name.replace("\\", "/").lower()
+                    if norm.endswith("/resources/app.asar") or norm == "resources/app.asar":
+                        if m.size <= 0 or m.size > max_asar_bytes:
+                            return False
+                        src = tf.extractfile(m)
+                        if src is None:
+                            return False
+                        with src, open(out_asar, "wb") as dst:
+                            dst.write(src.read(max_asar_bytes + 1))
+                        return os.path.getsize(out_asar) <= max_asar_bytes
+        finally:
+            if fsys.stdout:
+                fsys.stdout.close()
+            fsys.terminate()
+            fsys.wait(timeout=5)
+        return False
+    if lower.endswith(".appimage"):
+        tmp_dir = out_asar + ".extract"
+        os.makedirs(tmp_dir, exist_ok=True)
+        try:
+            subprocess.run(
+                ["7z", "e", "-y", f"-o{tmp_dir}", archive_path, "resources/app.asar"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=90,
+                check=False,
+            )
+            cand = os.path.join(tmp_dir, "app.asar")
+            if os.path.exists(cand) and 0 < os.path.getsize(cand) <= max_asar_bytes:
+                os.replace(cand, out_asar)
+                return True
+        finally:
+            import shutil
+            shutil.rmtree(tmp_dir, ignore_errors=True)
         return False
     return False
 
@@ -165,7 +229,8 @@ def main() -> int:
             continue
         asset_name = str(asset["name"])
         safe_key = repo.replace("/", "__")
-        asar_path = os.path.join(args.cache_dir, f"{safe_key}-{tag}.app.asar")
+        safe_tag = tag.replace("/", "_").replace("@", "_")
+        asar_path = os.path.join(args.cache_dir, f"{safe_key}-{safe_tag}.app.asar")
         if not os.path.exists(asar_path):
             tmp_arch = os.path.join(args.cache_dir, f"tmp-{safe_key}-{asset_name}")
             ok = download(str(asset["browser_download_url"]), tmp_arch)
