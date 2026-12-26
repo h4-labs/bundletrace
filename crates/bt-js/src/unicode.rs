@@ -30,6 +30,9 @@ fn is_non_emoji_variation_selector(ch: char) -> bool {
 ///
 /// Never echoes raw invisible characters into output.
 pub fn scan_hidden_unicode(text: &str, file: &str, max_findings: usize) -> Vec<Finding> {
+    if text.is_ascii() {
+        return Vec::new();
+    }
     let mut findings = Vec::new();
     let mut seen_kinds = BTreeSet::new();
     let mut vs_start: Option<usize> = None;

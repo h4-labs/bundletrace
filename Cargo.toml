@@ -29,7 +29,6 @@ oxc_allocator = "=0.164.0"
 oxc_ast = "=0.164.0"
 oxc_ast_visit = "=0.164.0"
 oxc_parser = "=0.164.0"
-oxc_semantic = "=0.164.0"
 oxc_span = "=0.164.0"
 oxc_syntax = "=0.164.0"
 petgraph = { version = "0.8.3", default-features = false, features = ["stable_graph"] }

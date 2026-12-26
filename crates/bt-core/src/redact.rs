@@ -1,4 +1,4 @@
-use regex::Regex;
+use regex::{Regex, RegexSet};
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
 use url::Url;
@@ -126,22 +126,47 @@ pub struct SecretMatch {
     pub hint: String,
 }
 
+const SECRET_SPECS: &[(&str, &str)] = &[
+    ("aws-access-key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    (
+        "github-token",
+        r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b",
+    ),
+    ("github-pat", r"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
+    (
+        "openai-or-anthropic-key",
+        r"\bsk-(?:(?:proj|ant)-[A-Za-z0-9_-]{32,}|[A-Za-z0-9]{40,})\b",
+    ),
+    ("slack-token", r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
+    ("stripe-live-key", r"\b(?:sk|rk)_live_[0-9A-Za-z]{16,}\b"),
+    ("google-api-key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    (
+        "jwt",
+        r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b",
+    ),
+    (
+        "pem-private-key",
+        r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:\r?\n|\\n|\s)+[A-Za-z0-9+/=]{32,}",
+    ),
+    (
+        "discord-webhook",
+        r"https?://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]{20,}",
+    ),
+    ("telegram-bot-token", r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b"),
+];
+
+fn secret_pattern_set() -> &'static RegexSet {
+    static SET: OnceLock<RegexSet> = OnceLock::new();
+    SET.get_or_init(|| RegexSet::new(SECRET_SPECS.iter().map(|(_, pat)| *pat)).expect("regex set"))
+}
+
 fn secret_patterns() -> &'static Vec<(&'static str, Regex)> {
     static PATTERNS: OnceLock<Vec<(&'static str, Regex)>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
-        vec![
-            ("aws-access-key", Regex::new(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b").expect("regex")),
-            ("github-token", Regex::new(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b").expect("regex")),
-            ("github-pat", Regex::new(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b").expect("regex")),
-            ("openai-or-anthropic-key", Regex::new(r"\bsk-(?:(?:proj|ant)-[A-Za-z0-9_-]{32,}|[A-Za-z0-9]{40,})\b").expect("regex")),
-            ("slack-token", Regex::new(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b").expect("regex")),
-            ("stripe-live-key", Regex::new(r"\b(?:sk|rk)_live_[0-9A-Za-z]{16,}\b").expect("regex")),
-            ("google-api-key", Regex::new(r"\bAIza[0-9A-Za-z_-]{35}\b").expect("regex")),
-            ("jwt", Regex::new(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b").expect("regex")),
-            ("pem-private-key", Regex::new(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:\r?\n|\\n|\s)+[A-Za-z0-9+/=]{32,}").expect("regex")),
-            ("discord-webhook", Regex::new(r"https?://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]{20,}").expect("regex")),
-            ("telegram-bot-token", Regex::new(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b").expect("regex")),
-        ]
+        SECRET_SPECS
+            .iter()
+            .map(|(kind, pat)| (*kind, Regex::new(pat).expect("regex")))
+            .collect()
     })
 }
 
@@ -150,15 +175,17 @@ pub fn detect_secret(s: &str) -> Option<SecretMatch> {
     if s.len() < 16 || s.len() > 8192 {
         return None;
     }
-    for (kind, re) in secret_patterns() {
-        if let Some(m) = re.find(s) {
-            return Some(SecretMatch {
-                kind,
-                hint: redact_secret(m.as_str()),
-            });
-        }
+    let matches = secret_pattern_set().matches(s);
+    if !matches.matched_any() {
+        return None;
     }
-    None
+    let idx = matches.iter().next()?;
+    let (kind, re) = &secret_patterns()[idx];
+    let m = re.find(s)?;
+    Some(SecretMatch {
+        kind,
+        hint: redact_secret(m.as_str()),
+    })
 }
 
 /// Scrub any known secret patterns found inside free-form text/snippets.

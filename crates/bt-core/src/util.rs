@@ -195,6 +195,41 @@ pub fn classify_service_host(host: &str) -> &'static str {
     "unknown"
 }
 
+/// Precomputed line-start byte offsets for O(log L) offset -> (line, col) lookups.
+pub struct LineIndex {
+    len: usize,
+    starts: Vec<usize>,
+}
+
+impl LineIndex {
+    pub fn new(text: &str) -> Self {
+        let bytes = text.as_bytes();
+        let mut starts = vec![0usize];
+        for (idx, &b) in bytes.iter().enumerate() {
+            if b == b'\n' {
+                starts.push(idx + 1);
+            }
+        }
+        Self {
+            len: bytes.len(),
+            starts,
+        }
+    }
+
+    pub fn line_col(&self, offset: usize) -> (u32, u32) {
+        let clamped = offset.min(self.len);
+        let line_idx = self
+            .starts
+            .partition_point(|&s| s <= clamped)
+            .saturating_sub(1);
+        let line_start = self.starts[line_idx];
+        (
+            line_idx as u32 + 1,
+            clamped.saturating_sub(line_start) as u32 + 1,
+        )
+    }
+}
+
 /// Convert a byte offset inside UTF-8 text to 1-indexed (line, col).
 pub fn offset_to_line_col(text: &str, offset: usize) -> (u32, u32) {
     let clamped = offset.min(text.len());
@@ -213,6 +248,19 @@ pub fn offset_to_line_col(text: &str, offset: usize) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_index_matches_linear_lookup() {
+        let sample = "alpha\nbeta\r\n\u{00E9}gamma\n";
+        let idx = LineIndex::new(sample);
+        for off in 0..=sample.len() + 2 {
+            assert_eq!(
+                idx.line_col(off),
+                offset_to_line_col(sample, off),
+                "off={off}"
+            );
+        }
+    }
 
     #[test]
     fn normalizes_paths_across_formats() {

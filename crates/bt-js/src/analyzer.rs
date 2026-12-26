@@ -1,5 +1,5 @@
 use bt_core::redact::{detect_secret, redact_url, scrub_text, sha256_hex, truncate_safe};
-use bt_core::util::{normalize_route_path, offset_to_line_col, parse_host_scheme};
+use bt_core::util::{normalize_route_path, parse_host_scheme, LineIndex};
 use bt_core::{
     ComponentRecord, Confidence, CryptoAsset, EndpointRecord, Finding, IpcChannel, IpcDirection,
     RouteSource, ServerActionRecord, Severity, SourceLocation, WebMcpTool,
@@ -12,7 +12,6 @@ use oxc_ast::ast::{
 };
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
-use oxc_semantic::SemanticBuilder;
 use oxc_span::{GetSpan, SourceType, Span};
 use oxc_syntax::scope::ScopeFlags;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -45,6 +44,7 @@ struct TaintInfo {
 struct FileAnalyzer<'s> {
     file: &'s str,
     src: &'s str,
+    line_index: LineIndex,
     max_findings: usize,
     out: JsFileResult,
     seen_fps: BTreeSet<String>,
@@ -58,6 +58,7 @@ impl<'s> FileAnalyzer<'s> {
         Self {
             file,
             src,
+            line_index: LineIndex::new(src),
             max_findings,
             out: JsFileResult::default(),
             seen_fps: BTreeSet::new(),
@@ -74,7 +75,7 @@ impl<'s> FileAnalyzer<'s> {
     }
 
     fn loc(&self, span: Span) -> (u32, u32) {
-        offset_to_line_col(self.src, span.start as usize)
+        self.line_index.line_col(span.start as usize)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1609,7 +1610,7 @@ fn extract_callback_param_names(expr: &Expression<'_>) -> Vec<String> {
     names
 }
 
-/// Analyze a single JS/TS source buffer deterministically using oxc_parser + oxc_semantic.
+/// Analyze a single JS/TS source buffer deterministically using oxc_parser + oxc_ast_visit.
 pub fn analyze_js_source(file: &str, source: &str, max_findings: usize) -> JsFileResult {
     let mut out_unicode = scan_hidden_unicode(source, file, max_findings.min(32));
     let banners = extract_banner_components(source, file);
@@ -1625,12 +1626,6 @@ pub fn analyze_js_source(file: &str, source: &str, max_findings: usize) -> JsFil
         .unwrap_or_default()
         .with_module(true);
     let parsed = Parser::new(&allocator, source, source_type).parse();
-
-    // Build semantic scope/symbol tables (never fails compilation on minor minified syntax quirks).
-    let semantic_ret = SemanticBuilder::new()
-        .with_check_syntax_error(false)
-        .build(&parsed.program);
-    let _scoping_symbols = semantic_ret.semantic.scoping().symbol_names().len();
 
     let mut analyzer = FileAnalyzer::new(file, source, max_findings);
     analyzer.out.parse_error = !parsed.diagnostics.is_empty();

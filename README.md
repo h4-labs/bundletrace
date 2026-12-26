@@ -114,7 +114,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 - `crates/bt-core` — canonical report schema, limits, secret redaction, host classification (`ai-provider`, `mcp`, etc.), structured stderr logger
 - `crates/bt-ingest` — bounded ASAR, CRX2/CRX3/ZIP, PE/Mach-O/ELF/WASM binary inspector, sourcemap, `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, and browser `manifest.json` parsers
-- `crates/bt-js` — `oxc_parser`/`oxc_semantic` (`=0.164.0`) analyzer, closure-aware taint tracking, bundler/inlined-dep fingerprinting, AI/MCP surface checks, exact offline CVE advisories, WebMCP/RSC/IPC/CBOM/Unicode checks
+- `crates/bt-js` — `oxc_parser`/`oxc_ast_visit` (`=0.164.0`) analyzer, closure-aware taint tracking, bundler/inlined-dep fingerprinting, AI/MCP surface checks, exact offline CVE advisories, WebMCP/RSC/IPC/CBOM/Unicode checks
 - `crates/bt-har` — passive HAR parser with secret scrubbing and OpenAPI 3.0/3.1 JSON/YAML loader
 - `crates/bt-diff` — `Bundle <-> HAR <-> OpenAPI` reconciliation and line-independent multiset release diff
 - `crates/bt-emit` — CycloneDX 1.7, OpenAPI 3.1, CLI/MCP contract, SARIF 2.1.0, Markdown, and zero-CDN HTML (scan + diff) emitters
