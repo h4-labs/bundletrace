@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T00:41:42Z",
+  "generatedAt": "2026-12-26T00:59:13Z",
   "appsMatched": 22,
   "totalApps": 22,
   "rows": [
@@ -59,8 +59,9 @@
       "nativeOrWasmBins": 0,
       "sourcemaps": 3,
       "btCritical": 0,
-      "btHigh": 0,
+      "btHigh": 1,
       "btRules": {
+        "BT-CVE-001": 1,
         "BT-CRYPTO-001": 2,
         "BT-POSTMSG-001": 1,
         "BT-MAP-001": 3
@@ -79,10 +80,10 @@
       "nativeOrWasmBins": 0,
       "sourcemaps": 213,
       "btCritical": 0,
-      "btHigh": 2,
+      "btHigh": 4,
       "btRules": {
         "BT-CRYPTO-001": 1,
-        "BT-CVE-001": 1,
+        "BT-CVE-001": 3,
         "BT-IPC-001": 1,
         "BT-POSTMSG-001": 3,
         "BT-SC-CREDREAD-001": 2,
@@ -167,11 +168,11 @@
       "nativeOrWasmBins": 0,
       "sourcemaps": 519,
       "btCritical": 6,
-      "btHigh": 11,
+      "btHigh": 12,
       "btRules": {
         "BT-ELECTRON-001": 6,
         "BT-CRYPTO-001": 9,
-        "BT-CVE-001": 2,
+        "BT-CVE-001": 3,
         "BT-ELECTRON-002": 6,
         "BT-IPC-001": 5,
         "BT-POSTMSG-001": 8,
@@ -214,9 +215,10 @@
       "nativeOrWasmBins": 0,
       "sourcemaps": 0,
       "btCritical": 0,
-      "btHigh": 2,
+      "btHigh": 3,
       "btRules": {
         "BT-CRYPTO-001": 5,
+        "BT-CVE-001": 1,
         "BT-IPC-001": 11,
         "BT-POSTMSG-001": 1,
         "BT-SC-CREDREAD-001": 2,
@@ -236,10 +238,10 @@
       "nativeOrWasmBins": 0,
       "sourcemaps": 163,
       "btCritical": 0,
-      "btHigh": 5,
+      "btHigh": 6,
       "btRules": {
         "BT-CRYPTO-001": 4,
-        "BT-CVE-001": 2,
+        "BT-CVE-001": 3,
         "BT-SEC-001": 1,
         "BT-IPC-001": 28,
         "BT-MAP-001": 163,
@@ -323,8 +325,9 @@
       "nativeOrWasmBins": 1,
       "sourcemaps": 0,
       "btCritical": 0,
-      "btHigh": 0,
+      "btHigh": 1,
       "btRules": {
+        "BT-CVE-001": 1,
         "BT-CRYPTO-001": 5,
         "BT-IPC-001": 3,
         "BT-POSTMSG-001": 30,
@@ -436,9 +439,10 @@
       "nativeOrWasmBins": 4,
       "sourcemaps": 9,
       "btCritical": 0,
-      "btHigh": 2,
+      "btHigh": 6,
       "btRules": {
         "BT-CRYPTO-001": 4,
+        "BT-CVE-001": 4,
         "BT-IPC-001": 3,
         "BT-BIN-001": 4,
         "BT-MAP-001": 9

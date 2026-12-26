@@ -6,56 +6,56 @@
       "artifact": "esbenp.prettier-vscode-12.4.0.vsix",
       "sizeMiB": 3.47,
       "runs": 5,
-      "bundletraceMedianMs": 217.2,
-      "pythonRegexMedianMs": 166.3,
-      "bundletraceThroughputMiBs": 16.0,
+      "bundletraceMedianMs": 170.5,
+      "pythonRegexMedianMs": 163.1,
+      "bundletraceThroughputMiBs": 20.4,
       "pythonRegexCryptoHits": 13,
       "pythonRegexUrlHits": 57,
-      "note": "bundletrace parses full AST/scopes via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
+      "note": "bundletrace parses full AST via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
     },
     {
       "artifact": "eamodio.gitlens-2026.12.240408.vsix",
       "sizeMiB": 5.39,
       "runs": 5,
-      "bundletraceMedianMs": 305.5,
-      "pythonRegexMedianMs": 197.2,
-      "bundletraceThroughputMiBs": 17.6,
+      "bundletraceMedianMs": 190.0,
+      "pythonRegexMedianMs": 191.8,
+      "bundletraceThroughputMiBs": 28.4,
       "pythonRegexCryptoHits": 2,
       "pythonRegexUrlHits": 441,
-      "note": "bundletrace parses full AST/scopes via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
+      "note": "bundletrace parses full AST via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
     },
     {
       "artifact": "ms-python.python-2026.14.0.vsix",
       "sizeMiB": 6.36,
       "runs": 5,
-      "bundletraceMedianMs": 148.3,
-      "pythonRegexMedianMs": 111.6,
-      "bundletraceThroughputMiBs": 42.9,
+      "bundletraceMedianMs": 120.8,
+      "pythonRegexMedianMs": 110.8,
+      "bundletraceThroughputMiBs": 52.6,
       "pythonRegexCryptoHits": 0,
       "pythonRegexUrlHits": 69,
-      "note": "bundletrace parses full AST/scopes via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
+      "note": "bundletrace parses full AST via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
     },
     {
       "artifact": "ritwickdey.liveserver-5.7.10.vsix",
       "sizeMiB": 5.29,
       "runs": 5,
-      "bundletraceMedianMs": 135.3,
-      "pythonRegexMedianMs": 163.2,
-      "bundletraceThroughputMiBs": 39.1,
+      "bundletraceMedianMs": 120.9,
+      "pythonRegexMedianMs": 160.6,
+      "bundletraceThroughputMiBs": 43.8,
       "pythonRegexCryptoHits": 60,
       "pythonRegexUrlHits": 917,
-      "note": "bundletrace parses full AST/scopes via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
+      "note": "bundletrace parses full AST via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
     },
     {
       "artifact": "saoudrizwan.claude-dev-4.1.30.vsix",
       "sizeMiB": 13.72,
       "runs": 5,
-      "bundletraceMedianMs": 3770.4,
-      "pythonRegexMedianMs": 1338.9,
-      "bundletraceThroughputMiBs": 3.6,
+      "bundletraceMedianMs": 834.6,
+      "pythonRegexMedianMs": 774.9,
+      "bundletraceThroughputMiBs": 16.4,
       "pythonRegexCryptoHits": 250,
       "pythonRegexUrlHits": 4620,
-      "note": "bundletrace parses full AST/scopes via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
+      "note": "bundletrace parses full AST via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering."
     }
   ]
 }

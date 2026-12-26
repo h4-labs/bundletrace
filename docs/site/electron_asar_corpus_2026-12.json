@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T00:41:42Z",
+  "generatedAt": "2026-12-26T00:59:13Z",
   "appsScanned": 22,
   "skipped": [
     {
@@ -12,7 +12,7 @@
   "totals": {
     "asarMiB": 2308.54,
     "jsParsed": 48185,
-    "wallMsSum": 11119.01,
+    "wallMsSum": 8713.37,
     "ipcChannels": 837,
     "externalServices": 722,
     "endpoints": 89,
@@ -28,7 +28,7 @@
       "asset": "electron-fiddle_0.39.0_amd64.deb",
       "asarBytes": 21928002,
       "asarSha256": "fb1e39dea466dae3c4b6717c52f66a74adabb927bd2bdbcd8e31c74cf4f1528a",
-      "wallMs": 247.24,
+      "wallMs": 186.67,
       "jsParsed": 89,
       "parseErrors": 17,
       "bundlers": [
@@ -67,7 +67,7 @@
       "asset": "gitify_8.4.0_amd64.deb",
       "asarBytes": 7545142,
       "asarSha256": "db19d943143dc5517c020a9f14483b521ddfce06be049e92015d0a06fa96a945",
-      "wallMs": 78.17,
+      "wallMs": 58.44,
       "jsParsed": 269,
       "parseErrors": 0,
       "bundlers": [
@@ -105,7 +105,7 @@
       "asset": "webcord_5.0.3_amd64.deb",
       "asarBytes": 4990475,
       "asarSha256": "fc1e90829dabce218d56bf45bd2e1e2b95343c5e953c1373a25aa0d8fb4871bf",
-      "wallMs": 38.13,
+      "wallMs": 31.96,
       "jsParsed": 202,
       "parseErrors": 2,
       "bundlers": [
@@ -121,15 +121,16 @@
       "ipcChannels": 20,
       "cryptoAssets": 2,
       "weakCrypto": 2,
-      "findingsTotal": 6,
+      "findingsTotal": 7,
       "sevCounts": {
         "critical": 0,
-        "high": 0,
+        "high": 1,
         "medium": 3,
         "low": 3,
         "info": 0
       },
       "ruleCounts": {
+        "BT-CVE-001": 1,
         "BT-CRYPTO-001": 2,
         "BT-POSTMSG-001": 1,
         "BT-MAP-001": 3
@@ -142,7 +143,7 @@
       "asset": "caprine_2.61.0_amd64.deb",
       "asarBytes": 23424259,
       "asarSha256": "2127ef59c55752a00ed6dcd9b45e9740149f53fe48ade0da557bc03313cb61b7",
-      "wallMs": 107.41,
+      "wallMs": 101.03,
       "jsParsed": 3767,
       "parseErrors": 5,
       "bundlers": [
@@ -158,17 +159,17 @@
       "ipcChannels": 4,
       "cryptoAssets": 6,
       "weakCrypto": 1,
-      "findingsTotal": 225,
+      "findingsTotal": 227,
       "sevCounts": {
         "critical": 0,
-        "high": 2,
+        "high": 4,
         "medium": 6,
         "low": 217,
         "info": 0
       },
       "ruleCounts": {
         "BT-CRYPTO-001": 1,
-        "BT-CVE-001": 1,
+        "BT-CVE-001": 3,
         "BT-IPC-001": 1,
         "BT-POSTMSG-001": 3,
         "BT-SC-CREDREAD-001": 2,
@@ -183,7 +184,7 @@
       "asset": "TriliumNotes-v0.109.0-linux-x64.deb",
       "asarBytes": 154477028,
       "asarSha256": "0db86b2869163ab8dbc7ea92e8e0577f41cf5c41c99ab3b5c6374a2740ea1fae",
-      "wallMs": 862.83,
+      "wallMs": 669.16,
       "jsParsed": 1702,
       "parseErrors": 0,
       "bundlers": [
@@ -224,7 +225,7 @@
       "asset": "mattermost-desktop_6.4.3-1_amd64.deb",
       "asarBytes": 10666108,
       "asarSha256": "d0fd708af47f9c9a6c70bf0984392628bd91421589e4eb4de417c73a232cfceb",
-      "wallMs": 76.06,
+      "wallMs": 59.25,
       "jsParsed": 50,
       "parseErrors": 0,
       "bundlers": [
@@ -262,7 +263,7 @@
       "asset": "drawio-amd64-33.0.9.deb",
       "asarBytes": 83585280,
       "asarSha256": "b4ace047e2c284714487d74e7d6c4b5f3632a8e4069d1facb92a2ccd9ecda6c1",
-      "wallMs": 953.71,
+      "wallMs": 421.98,
       "jsParsed": 662,
       "parseErrors": 0,
       "bundlers": [],
@@ -298,7 +299,7 @@
       "asset": "rocketchat-4.20.0-linux-amd64.deb",
       "asarBytes": 108378318,
       "asarSha256": "1628c155f24307a0419fecd653d0b024aa5c496afe8ddd3bb512ba17b146eb66",
-      "wallMs": 303.57,
+      "wallMs": 289.86,
       "jsParsed": 3319,
       "parseErrors": 23,
       "bundlers": [
@@ -315,10 +316,10 @@
       "ipcChannels": 71,
       "cryptoAssets": 11,
       "weakCrypto": 9,
-      "findingsTotal": 556,
+      "findingsTotal": 557,
       "sevCounts": {
         "critical": 6,
-        "high": 11,
+        "high": 12,
         "medium": 19,
         "low": 520,
         "info": 0
@@ -326,7 +327,7 @@
       "ruleCounts": {
         "BT-ELECTRON-001": 6,
         "BT-CRYPTO-001": 9,
-        "BT-CVE-001": 2,
+        "BT-CVE-001": 3,
         "BT-ELECTRON-002": 6,
         "BT-IPC-001": 5,
         "BT-POSTMSG-001": 8,
@@ -341,7 +342,7 @@
       "asset": "oss-Bitwarden-2026.11.2-amd64.deb",
       "asarBytes": 96905991,
       "asarSha256": "a1731d191cfad7f765656c2a9a983c883572298eaa9537ee790a97871e3046c9",
-      "wallMs": 478.85,
+      "wallMs": 370.73,
       "jsParsed": 102,
       "parseErrors": 19,
       "bundlers": [
@@ -380,7 +381,7 @@
       "asset": "tabby-1.0.238-linux-x64.deb",
       "asarBytes": 30921827,
       "asarSha256": "bfe035af8a7d2465b773a3c376d2f9716412f45263c27c008019cbe592b17bb4",
-      "wallMs": 198.05,
+      "wallMs": 172.95,
       "jsParsed": 2405,
       "parseErrors": 2,
       "bundlers": [
@@ -397,16 +398,17 @@
       "ipcChannels": 26,
       "cryptoAssets": 13,
       "weakCrypto": 4,
-      "findingsTotal": 26,
+      "findingsTotal": 27,
       "sevCounts": {
         "critical": 0,
-        "high": 2,
+        "high": 3,
         "medium": 17,
         "low": 7,
         "info": 0
       },
       "ruleCounts": {
         "BT-CRYPTO-001": 5,
+        "BT-CVE-001": 1,
         "BT-IPC-001": 11,
         "BT-POSTMSG-001": 1,
         "BT-SC-CREDREAD-001": 2,
@@ -420,7 +422,7 @@
       "asset": "Ferdium-linux-7.2.3-amd64.deb",
       "asarBytes": 180607305,
       "asarSha256": "9d4e1864e014bbde9a7bd6b6274e41a177c163dfc9bb0848e274a14e8419c691",
-      "wallMs": 426.38,
+      "wallMs": 500.8,
       "jsParsed": 4741,
       "parseErrors": 13,
       "bundlers": [],
@@ -434,17 +436,17 @@
       "ipcChannels": 56,
       "cryptoAssets": 7,
       "weakCrypto": 4,
-      "findingsTotal": 211,
+      "findingsTotal": 212,
       "sevCounts": {
         "critical": 0,
-        "high": 5,
+        "high": 6,
         "medium": 30,
         "low": 176,
         "info": 0
       },
       "ruleCounts": {
         "BT-CRYPTO-001": 4,
-        "BT-CVE-001": 2,
+        "BT-CVE-001": 3,
         "BT-SEC-001": 1,
         "BT-IPC-001": 28,
         "BT-MAP-001": 163,
@@ -459,7 +461,7 @@
       "asset": "affine-0.27.4-stable-linux-x64.deb",
       "asarBytes": 118820869,
       "asarSha256": "1243309e10275f76f311d4b0aaaa4308cc86fc331f32c24160b2a25c2c7755aa",
-      "wallMs": 636.35,
+      "wallMs": 616.71,
       "jsParsed": 1401,
       "parseErrors": 1,
       "bundlers": [],
@@ -494,7 +496,7 @@
       "asset": "bruno_4.4.0_amd64_linux.deb",
       "asarBytes": 245692438,
       "asarSha256": "c884a229ea5d65197c5accebc72731d5c78884196f45d97710428c7afccb5b24",
-      "wallMs": 490.97,
+      "wallMs": 450.23,
       "jsParsed": 2800,
       "parseErrors": 0,
       "bundlers": [
@@ -531,7 +533,7 @@
       "asset": "Cherry-Studio-2.2.12-linux-x64.deb",
       "asarBytes": 244239221,
       "asarSha256": "554df2e6a6bed6aee4963137464563ca414eff8aa725dad5f35b416e578cbe50",
-      "wallMs": 637.81,
+      "wallMs": 543.89,
       "jsParsed": 4867,
       "parseErrors": 0,
       "bundlers": [
@@ -572,7 +574,7 @@
       "asset": "Logseq-linux-x86_64-2.0.4.zip",
       "asarBytes": 191012620,
       "asarSha256": "d7f8d69ca94eb2ed386012f3ec55c71fd0d21eb5cbd053d0bd5271db42c304ae",
-      "wallMs": 1420.45,
+      "wallMs": 949.8,
       "jsParsed": 2042,
       "parseErrors": 3,
       "bundlers": [
@@ -590,15 +592,16 @@
       "ipcChannels": 16,
       "cryptoAssets": 31,
       "weakCrypto": 5,
-      "findingsTotal": 54,
+      "findingsTotal": 55,
       "sevCounts": {
         "critical": 0,
-        "high": 0,
+        "high": 1,
         "medium": 38,
         "low": 4,
         "info": 12
       },
       "ruleCounts": {
+        "BT-CVE-001": 1,
         "BT-CRYPTO-001": 5,
         "BT-IPC-001": 3,
         "BT-POSTMSG-001": 30,
@@ -613,7 +616,7 @@
       "asset": "Joplin-3.7.27.deb",
       "asarBytes": 233887793,
       "asarSha256": "898148a20ec85ccfcdbdd655f3ef776a9c1ddec36638513d998cc5871e6bb432",
-      "wallMs": 1720.23,
+      "wallMs": 1224.43,
       "jsParsed": 3162,
       "parseErrors": 83,
       "bundlers": [
@@ -652,7 +655,7 @@
       "asset": "LosslessCut-linux-x64.tar.bz2",
       "asarBytes": 83738235,
       "asarSha256": "07e14e993157635e4f4b5a4b9ed5477939bd653a72df6ff83cda089fe66fc14d",
-      "wallMs": 433.57,
+      "wallMs": 363.13,
       "jsParsed": 2065,
       "parseErrors": 2,
       "bundlers": [
@@ -695,7 +698,7 @@
       "asset": "standard-notes-3.203.0-linux-amd64.deb",
       "asarBytes": 212049366,
       "asarSha256": "f9d203a31852fc606bc5a4ed307bd2a50b3eb39baef820e422c8e1c56db9e048",
-      "wallMs": 822.88,
+      "wallMs": 687.61,
       "jsParsed": 4068,
       "parseErrors": 158,
       "bundlers": [
@@ -735,7 +738,7 @@
       "asset": "marktext-linux-0.24.0.deb",
       "asarBytes": 179767484,
       "asarSha256": "1fa339011d1b908d97d627bc30d02ba40da0299fe2bfaec00ce949d8bafb80ff",
-      "wallMs": 609.14,
+      "wallMs": 492.46,
       "jsParsed": 4734,
       "parseErrors": 6,
       "bundlers": [
@@ -774,7 +777,7 @@
       "asset": "hyper_3.4.1_amd64.deb",
       "asarBytes": 14187157,
       "asarSha256": "e40805fa7b4115418b68034bd84b681faed76cd86fad6f3e84d965c1989e1a02",
-      "wallMs": 88.45,
+      "wallMs": 76.23,
       "jsParsed": 1885,
       "parseErrors": 0,
       "bundlers": [
@@ -790,16 +793,17 @@
       "ipcChannels": 21,
       "cryptoAssets": 5,
       "weakCrypto": 4,
-      "findingsTotal": 20,
+      "findingsTotal": 24,
       "sevCounts": {
         "critical": 0,
-        "high": 2,
+        "high": 6,
         "medium": 5,
         "low": 13,
         "info": 0
       },
       "ruleCounts": {
         "BT-CRYPTO-001": 4,
+        "BT-CVE-001": 4,
         "BT-IPC-001": 3,
         "BT-BIN-001": 4,
         "BT-MAP-001": 9
@@ -812,7 +816,7 @@
       "asset": "youtube-music-desktop-app_2.1.0_amd64.deb",
       "asarBytes": 6519593,
       "asarSha256": "357b103f5d82f54011165238dd4b42c57ce3b9dfadb935a9074e99f10bed79c9",
-      "wallMs": 59.61,
+      "wallMs": 41.61,
       "jsParsed": 22,
       "parseErrors": 0,
       "bundlers": [],
@@ -848,7 +852,7 @@
       "asset": "upscayl-2.15.0-linux.deb",
       "asarBytes": 167338554,
       "asarSha256": "cacd78fb13abe1352df610056d347118585f9c5fd96520d4431806a2079f4cef",
-      "wallMs": 429.15,
+      "wallMs": 404.44,
       "jsParsed": 3831,
       "parseErrors": 38,
       "bundlers": [
