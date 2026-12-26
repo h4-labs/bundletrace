@@ -627,7 +627,8 @@ fn inspect_macho_bytes(label: &str, data: &[u8]) -> BinarySigningAudit {
                 };
                 let dlen = data.len() as u64;
                 if off <= dlen && sz >= 32 && sz <= dlen - off {
-                    if let Some(sl) = parse_macho_slice(&data[off as usize..(off + sz) as usize], cpu)
+                    if let Some(sl) =
+                        parse_macho_slice(&data[off as usize..(off + sz) as usize], cpu)
                     {
                         slices.push(sl);
                     }
@@ -757,10 +758,8 @@ pub fn is_executable_magic(head: &[u8]) -> bool {
     if head.starts_with(b"MZ") || head.starts_with(b"\x7fELF") {
         return true;
     }
-    matches!(
-        read_u32_le(head, 0),
-        Some(0xFEED_FACF | 0xFEED_FACE)
-    ) || matches!(read_u32_be(head, 0), Some(FAT_MAGIC | FAT_MAGIC_64))
+    matches!(read_u32_le(head, 0), Some(0xFEED_FACF | 0xFEED_FACE))
+        || matches!(read_u32_be(head, 0), Some(FAT_MAGIC | FAT_MAGIC_64))
 }
 
 /// Runs both fuse scanning and signing inspection against an Electron host binary

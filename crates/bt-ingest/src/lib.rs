@@ -20,9 +20,7 @@ pub use native::{inspect_native_binary, is_native_binary_path, NativeBinaryInfo}
 pub use sourcemap::{parse_sourcemap, SourceMapInfo};
 
 use bt_core::redact::sha256_hex;
-use bt_core::{
-    ArtifactKind, ComponentRecord, ElectronBinaryAudit, ExtensionMetadata, ScanLimits,
-};
+use bt_core::{ArtifactKind, ComponentRecord, ElectronBinaryAudit, ExtensionMetadata, ScanLimits};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
@@ -276,7 +274,8 @@ pub fn ingest_path(path: &Path, limits: &ScanLimits) -> Result<IngestedBundle, I
         let rel_lower = rel.to_ascii_lowercase();
         if rel_lower.ends_with("electron framework.framework/electron framework")
             || rel_lower.ends_with("electron framework.framework/versions/a/electron framework")
-            || rel_lower.ends_with("electron framework.framework/versions/current/electron framework")
+            || rel_lower
+                .ends_with("electron framework.framework/versions/current/electron framework")
         {
             electron_fw = Some(entry.path().to_path_buf());
         } else if rel_lower.contains(".app/contents/macos/")

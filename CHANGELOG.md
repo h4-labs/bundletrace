@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0] - 2026-12-26
+
+- **CI Baseline Suppression (`--baseline <report.json>`):** suppresses unchanged finding fingerprints from an existing `bundletrace` JSON report, records suppression count in `stats.warnings`, and gates `--fail-on` strictly on newly introduced findings so teams can adopt CI gating immediately without legacy backlog churn.
+- **GitHub Actions Step Summary (`--github-summary`):** appends a concise Markdown summary table (target, artifact kind, Electron binary grade/signing state, severity breakdown, and top 25 findings) directly to `$GITHUB_STEP_SUMMARY`.
+- **Action Runner Resilience (`action.yml`):** wired optional `baseline` and `github-summary` inputs, bumped default tag to `v0.9.0`, and switched `darwin` runners to build cleanly from `${GITHUB_ACTION_PATH}/Cargo.toml` (avoiding 404 on macOS runners while Linux prebuilt releases stay checksum-verified).
+- **Real-world verification:** verified Layer-1+Layer-2 scanning against a real local unpacked Windows Electron desktop installation (`electron_binary.fuses.found == true`, `signing.format == "pe"`).
+
 ## [0.8.0] - 2026-12-26
 
 - **Unified 2-Layer Electron Binary + `app.asar` Engine (`bt-ingest::electron_bin`, zero new dependencies):**

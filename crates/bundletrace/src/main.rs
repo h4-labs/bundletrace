@@ -111,6 +111,12 @@ enum Commands {
         /// Exit with code 1 when any finding meets or exceeds this severity
         #[arg(long)]
         fail_on: Option<Severity>,
+        /// Optional baseline bundletrace JSON report; suppresses unchanged finding fingerprints
+        #[arg(long)]
+        baseline: Option<PathBuf>,
+        /// Append a concise Markdown summary table to GITHUB_STEP_SUMMARY when set
+        #[arg(long)]
+        github_summary: bool,
         /// Override max bytes per file
         #[arg(long)]
         max_file_bytes: Option<usize>,
@@ -877,6 +883,103 @@ fn check_threshold(max_sev: Option<Severity>, fail_on: Option<Severity>) -> bool
     }
 }
 
+fn apply_baseline(report: &mut ScanReport, baseline_path: &Path) -> Result<usize> {
+    let text = fs::read_to_string(baseline_path)
+        .with_context(|| format!("read baseline report {}", baseline_path.display()))?;
+    let baseline: ScanReport = serde_json::from_str(&text)
+        .with_context(|| format!("parse baseline ScanReport JSON {}", baseline_path.display()))?;
+    let known: BTreeSet<String> = baseline
+        .findings
+        .into_iter()
+        .map(|f| f.fingerprint)
+        .collect();
+    let before = report.findings.len();
+    report.findings.retain(|f| !known.contains(&f.fingerprint));
+    let suppressed = before - report.findings.len();
+    report.stats.warnings.push(format!(
+        "baseline suppressed {suppressed} unchanged findings"
+    ));
+    Ok(suppressed)
+}
+
+fn format_github_summary(report: &ScanReport) -> String {
+    use std::fmt::Write as _;
+    let (mut crit, mut high, mut med, mut low, mut info) = (0usize, 0usize, 0usize, 0usize, 0usize);
+    for f in &report.findings {
+        match f.severity {
+            Severity::Critical => crit += 1,
+            Severity::High => high += 1,
+            Severity::Medium => med += 1,
+            Severity::Low => low += 1,
+            Severity::Info => info += 1,
+        }
+    }
+    let mut buf = String::new();
+    let _ = writeln!(buf, "## bundletrace {}", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(buf);
+    let _ = writeln!(buf, "| Field | Value |");
+    let _ = writeln!(buf, "|---|---|");
+    let _ = writeln!(buf, "| Target | `{}` |", report.target.replace('|', "\\|"));
+    let _ = writeln!(buf, "| Artifact Kind | `{}` |", report.artifact_kind);
+    if let Some(ref eb) = report.electron_binary {
+        let sig = if eb.signing.signed {
+            if eb.signing.adhoc {
+                "ad-hoc"
+            } else {
+                "signed"
+            }
+        } else {
+            "unsigned"
+        };
+        let _ = writeln!(
+            buf,
+            "| Electron Binary | grade `{}` · `{}` ({}) |",
+            eb.fuses.grade, eb.signing.format, sig
+        );
+    }
+    let _ = writeln!(
+        buf,
+        "| Severity | {} critical · {} high · {} medium · {} low · {} info |",
+        crit, high, med, low, info
+    );
+    if !report.findings.is_empty() {
+        let _ = writeln!(buf);
+        let _ = writeln!(buf, "### Findings (top {})", report.findings.len().min(25));
+        let _ = writeln!(buf);
+        let _ = writeln!(buf, "| Severity | Rule | File | Title |");
+        let _ = writeln!(buf, "|---|---|---|---|");
+        for f in report.findings.iter().take(25) {
+            let _ = writeln!(
+                buf,
+                "| {} | `{}` | `{}` | {} |",
+                f.severity.as_str().to_ascii_uppercase(),
+                f.rule_id,
+                f.file.replace('|', "\\|"),
+                f.title.replace('|', "\\|")
+            );
+        }
+    }
+    buf.push('\n');
+    buf
+}
+
+fn append_github_summary(report: &ScanReport) -> Result<()> {
+    let Some(path) = std::env::var_os("GITHUB_STEP_SUMMARY") else {
+        return Ok(());
+    };
+    if path.is_empty() {
+        return Ok(());
+    }
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .with_context(|| format!("open GITHUB_STEP_SUMMARY {}", Path::new(&path).display()))?;
+    f.write_all(format_github_summary(report).as_bytes())
+        .context("write GITHUB_STEP_SUMMARY")?;
+    Ok(())
+}
+
 fn run_demo(logger: &Logger) -> Result<()> {
     let main_js = br#"
 /*! synthetic-ui v3.2.0 */
@@ -1011,6 +1114,8 @@ fn run() -> Result<ExitCode> {
             out,
             tlp,
             fail_on,
+            baseline,
+            github_summary,
             max_file_bytes,
             max_files,
         } => {
@@ -1054,6 +1159,19 @@ fn run() -> Result<ExitCode> {
                     .then_with(|| a.file.cmp(&b.file))
                     .then_with(|| a.line.cmp(&b.line))
             });
+
+            if let Some(bp) = &baseline {
+                let suppressed = apply_baseline(&mut report, bp)?;
+                logger.info(
+                    "baseline_applied",
+                    "suppressed unchanged findings from baseline",
+                    &[("suppressed", json!(suppressed))],
+                );
+            }
+
+            if github_summary {
+                append_github_summary(&report)?;
+            }
 
             let rendered = render_report(&report, format, &tlp)?;
             write_output(out.as_deref(), &rendered)?;

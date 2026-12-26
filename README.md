@@ -57,7 +57,8 @@ bundletrace export report.json --format sarif --out report.sarif
 bundletrace export report.json --format html --out report.html
 bundletrace export report.json --format cra --out eu-cra-readiness.md
 
-# Gate CI on Shadow APIs, exact offline CVEs, or release-to-release surface drift
+# Gate CI on Shadow APIs, exact offline CVEs, baseline regressions, or release-to-release surface drift
+bundletrace scan ./dist --baseline prev-report.json --github-summary --fail-on high
 bundletrace reconcile ./dist --har capture.har --openapi openapi.yaml --fail-on high
 bundletrace audit-cve ./dist --fail-on critical
 bundletrace diff before.json after.json --format html --out diff.html --fail-on high
@@ -89,11 +90,13 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.8.0
+- uses: h4-labs/bundletrace@v0.9.0
   with:
     target: "dist/"
     format: sarif
     output: bundletrace.sarif
+    baseline: "baseline-report.json" # optional: fail only on new findings
+    github-summary: "true"
     fail-on: high
 - uses: github/codeql-action/upload-sarif@v3
   if: always()

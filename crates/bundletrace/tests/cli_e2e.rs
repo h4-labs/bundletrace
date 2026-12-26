@@ -193,11 +193,26 @@ fn end_to_end_unified_2layer_electron_dir_scan() {
         .iter()
         .filter_map(|f| f["rule_id"].as_str())
         .collect();
-    assert!(rules.contains(&"BT-FUSE-001"), "missing BT-FUSE-001: {rules:?}");
-    assert!(rules.contains(&"BT-FUSE-004"), "missing BT-FUSE-004: {rules:?}");
-    assert!(rules.contains(&"BT-FUSE-CVE-001"), "missing BT-FUSE-CVE-001: {rules:?}");
-    assert!(rules.contains(&"BT-SIGN-001"), "missing BT-SIGN-001: {rules:?}");
-    assert!(rules.contains(&"BT-2LAYER-001"), "missing BT-2LAYER-001: {rules:?}");
+    assert!(
+        rules.contains(&"BT-FUSE-001"),
+        "missing BT-FUSE-001: {rules:?}"
+    );
+    assert!(
+        rules.contains(&"BT-FUSE-004"),
+        "missing BT-FUSE-004: {rules:?}"
+    );
+    assert!(
+        rules.contains(&"BT-FUSE-CVE-001"),
+        "missing BT-FUSE-CVE-001: {rules:?}"
+    );
+    assert!(
+        rules.contains(&"BT-SIGN-001"),
+        "missing BT-SIGN-001: {rules:?}"
+    );
+    assert!(
+        rules.contains(&"BT-2LAYER-001"),
+        "missing BT-2LAYER-001: {rules:?}"
+    );
 
     // Ensure SARIF export works cleanly with Layer-1 & 2-layer findings.
     let sarif_out = Command::new(bin())
@@ -207,6 +222,103 @@ fn end_to_end_unified_2layer_electron_dir_scan() {
     assert!(sarif_out.status.success());
     let sarif: Value = serde_json::from_slice(&sarif_out.stdout).unwrap();
     assert_eq!(sarif["version"], "2.1.0");
+
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn baseline_suppresses_unchanged_findings_and_github_summary_writes_table() {
+    let tmp = std::env::temp_dir().join(format!("bt_e2e_baseline_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let app = tmp.join("app");
+    fs::create_dir_all(&app).unwrap();
+    fs::write(
+        app.join("package.json"),
+        r#"{"name":"baseline-app","version":"1.0.0"}"#,
+    )
+    .unwrap();
+    fs::write(
+        app.join("main.js"),
+        r#"const crypto = require('crypto'); crypto.createHash('md5');"#,
+    )
+    .unwrap();
+
+    let base_path = tmp.join("baseline.json");
+    let first = Command::new(bin())
+        .args([
+            "scan",
+            app.to_str().unwrap(),
+            "--format",
+            "json",
+            "--out",
+            base_path.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(first.status.success());
+
+    // Re-scanning identical app with --baseline suppresses all findings and exits 0 under --fail-on high.
+    let summary_path = tmp.join("step_summary.md");
+    let second = Command::new(bin())
+        .env("GITHUB_STEP_SUMMARY", &summary_path)
+        .args([
+            "scan",
+            app.to_str().unwrap(),
+            "--baseline",
+            base_path.to_str().unwrap(),
+            "--github-summary",
+            "--fail-on",
+            "high",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        second.status.success(),
+        "expected exit 0 with identical baseline, stderr: {}",
+        String::from_utf8_lossy(&second.stderr)
+    );
+    let rep2: Value = serde_json::from_slice(&second.stdout).unwrap();
+    assert_eq!(rep2["findings"].as_array().unwrap().len(), 0);
+    let warnings = rep2["stats"]["warnings"].as_array().unwrap();
+    assert!(
+        warnings
+            .iter()
+            .any(|w| w.as_str().unwrap_or("").contains("baseline suppressed")),
+        "missing baseline warning: {warnings:?}"
+    );
+
+    // Introducing a new high/critical finding still fails --fail-on high and populates summary table.
+    fs::write(
+        app.join("new.js"),
+        r#"const { BrowserWindow } = require('electron'); new BrowserWindow({ webPreferences: { nodeIntegration: true } });"#,
+    )
+    .unwrap();
+    let third = Command::new(bin())
+        .env("GITHUB_STEP_SUMMARY", &summary_path)
+        .args([
+            "scan",
+            app.to_str().unwrap(),
+            "--baseline",
+            base_path.to_str().unwrap(),
+            "--github-summary",
+            "--fail-on",
+            "high",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        third.status.code(),
+        Some(1),
+        "expected new critical finding to exit 1"
+    );
+    let summary_md = fs::read_to_string(&summary_path).unwrap();
+    assert!(summary_md.contains("## bundletrace"));
+    assert!(summary_md.contains("| Severity |"));
+    assert!(summary_md.contains("BT-ELECTRON-001"));
 
     let _ = fs::remove_dir_all(&tmp);
 }

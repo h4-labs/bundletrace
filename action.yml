@@ -33,10 +33,18 @@ inputs:
     description: "Fail step when finding severity >= threshold (critical, high, medium, low, info)"
     required: false
     default: ""
-  version:
-    description: "Release version tag (for example v0.8.0); set 'source' to build from local checkout"
+  baseline:
+    description: "Optional baseline bundletrace JSON report; suppresses unchanged finding fingerprints"
     required: false
-    default: "v0.8.0"
+    default: ""
+  github-summary:
+    description: "Append a Markdown summary table to GITHUB_STEP_SUMMARY"
+    required: false
+    default: "false"
+  version:
+    description: "Release version tag (for example v0.9.0); set 'source' to build from local checkout"
+    required: false
+    default: "v0.9.0"
 
 outputs:
   report-path:
@@ -57,20 +65,20 @@ runs:
         BT_OUTPUT: ${{ inputs.output }}
         BT_TLP: ${{ inputs.tlp }}
         BT_FAIL_ON: ${{ inputs.fail-on }}
+        BT_BASELINE: ${{ inputs.baseline }}
+        BT_GITHUB_SUMMARY: ${{ inputs.github-summary }}
         BT_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
         BIN="bundletrace"
-        if [ "$BT_VERSION" = "source" ]; then
+        OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        ARCH="$(uname -m)"
+        if [ "$BT_VERSION" = "source" ] || [ "$OS" = "darwin" ]; then
           cargo build --release --manifest-path "${GITHUB_ACTION_PATH}/Cargo.toml"
           BIN="${GITHUB_ACTION_PATH}/target/release/bundletrace"
         else
-          OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          ARCH="$(uname -m)"
           case "${OS}-${ARCH}" in
             linux-x86_64) TRIPLE="x86_64-unknown-linux-gnu" ;;
-            darwin-arm64) TRIPLE="aarch64-apple-darwin" ;;
-            darwin-x86_64) TRIPLE="x86_64-apple-darwin" ;;
             *) echo "Unsupported platform ${OS}-${ARCH}" >&2; exit 2 ;;
           esac
           TMPDIR="$(mktemp -d)"
@@ -87,5 +95,7 @@ runs:
         if [ -n "$BT_HAR" ]; then ARGS+=(--har "$BT_HAR"); fi
         if [ -n "$BT_OPENAPI" ]; then ARGS+=(--openapi "$BT_OPENAPI"); fi
         if [ -n "$BT_FAIL_ON" ]; then ARGS+=(--fail-on "$BT_FAIL_ON"); fi
+        if [ -n "$BT_BASELINE" ]; then ARGS+=(--baseline "$BT_BASELINE"); fi
+        if [ "$BT_GITHUB_SUMMARY" = "true" ]; then ARGS+=(--github-summary); fi
         echo "report-path=${BT_OUTPUT}" >> "$GITHUB_OUTPUT"
         "$BIN" "${ARGS[@]}"
