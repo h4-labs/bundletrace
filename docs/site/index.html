@@ -194,7 +194,7 @@ function init(){
     document.getElementById("electron-title").textContent =
       `Public OSS Electron app.asar Corpus (${EL.appsScanned} apps · ${et.asarMiB} MiB · ${fmt(et.jsParsed)} JS in ${(et.wallMsSum/1000).toFixed(2)}s · ${fmt(et.ipcChannels)} IPC channels)`;
     document.getElementById("electron-tbl").innerHTML =
-      "<colgroup><col style='width:27%'><col style='width:15%'><col style='width:8%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:7%'><col style='width:6%'><col style='width:7%'><col style='width:9%'></colgroup>" +
+      "<colgroup><col style='width:24%'><col style='width:21%'><col style='width:7%'><col style='width:6%'><col style='width:6%'><col style='width:6%'><col style='width:6%'><col style='width:6%'><col style='width:7%'><col style='width:11%'></colgroup>" +
       "<thead><tr><th>Repository</th><th>Tag</th><th class='num'>ASAR</th><th class='num'>ms</th><th class='num'>JS</th><th class='num'>IPC</th><th class='num'>Hosts</th><th class='num'>Bin</th><th class='num'>Maps</th><th class='num'>Crit / High</th></tr></thead><tbody>" +
       EL.apps.map(a => `<tr><td><code>${esc(a.repo)}</code></td><td><code>${esc(a.tag)}</code></td><td class='num'>${(a.asarBytes/1048576).toFixed(1)}M</td><td class='num'>${fmt(Math.round(a.wallMs))}</td><td class='num'>${fmt(a.jsParsed)}</td><td class='num'>${fmt(a.ipcChannels)}</td><td class='num'>${fmt(a.externalServices)}</td><td class='num'>${fmt(a.nativeBinaries)}</td><td class='num'>${fmt((a.ruleCounts||{})["BT-MAP-001"]||0)}</td><td class='num'>${a.sevCounts.critical} / ${a.sevCounts.high}</td></tr>`).join("") +
       "</tbody>";
