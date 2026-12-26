@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.0] - 2026-12-26
+
+- **SPDX 2.3 JSON SBOM export (`--format spdx`, `bt-emit::spdx`):** validated with `0` errors and `0` duplicate `SPDXID`s against the official `spdx-schema.json` (v2.3) across `sample`, `RocketChat` (`437` pkgs), and `bitwarden` (`43` pkgs); shares SPDX license list with `cyclonedx.rs`. All 4 major enterprise schemas (`CycloneDX 1.7`, `SPDX 2.3`, `SARIF 2.1.0`, `OpenAPI 3.1.0`) pass official validation with `0` errors.
+- **Expanded 22-app Electron `app.asar` corpus (`n=113` total across 4 ecosystems):** added streaming `.deb` (`dpkg-deb --fsys-tarfile`), `.tar.bz2`/`.tar.xz`, and `.AppImage` (`7z`) extraction, expanding coverage to `usebruno/bruno`, `CherryHQ/cherry-studio`, `ferdium/ferdium-app`, `logseq/logseq`, `laurent22/joplin`, `mifi/lossless-cut`, `standardnotes/app`, `marktext/marktext`, `vercel/hyper`, `ytmdesktop/ytmdesktop`, and `upscayl/upscayl` (`2,308.54 MiB`, `48,185` JS in `11.12 s` = `207.6 MiB/s`, `22/22` matched with `asar-census`).
+- **Unicode precision fixes (`bt-js::unicode`):** exempted standard RGI subdivision flag emoji sequences (`U+1F3F4 … U+E007F`), clearing tag-plane FPs in `logseq` (`2 -> 0`), `marktext` (`1 -> 0`), `AFFiNE` (`2 -> 1`), and `lossless-cut` (`5 -> 3` highs); downgraded `bidi-override` inside CLDR `/locale-data/` and `intl-displaynames` paths to `LOW`/`heuristic` (`ferdium` `17 -> 5` highs).
+
 ## [0.4.0] - 2026-12-26
 
 - **Official upstream schema compliance (`0` errors across all 3 specs):**

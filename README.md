@@ -50,6 +50,7 @@ bundletrace scan tests/fixtures/sample-app \
 
 # Re-export without re-scanning
 bundletrace export report.json --format cyclonedx --tlp AMBER --out bom.cdx.json
+bundletrace export report.json --format spdx --out sbom.spdx.json
 bundletrace export report.json --format openapi --out openapi.json
 bundletrace export report.json --format contract --out contract.json
 bundletrace export report.json --format sarif --out report.sarif
@@ -65,7 +66,7 @@ bundletrace diff before.json after.json --format html --out diff.html --fail-on 
 ### Sample `bundletrace demo` Output
 
 ```text
-bundletrace 0.4.0 — offline synthetic demo (zero network, zero LLM)
+bundletrace 0.5.0 — offline synthetic demo (zero network, zero LLM)
 
 TARGET        : synthetic-demo.asar (electron-asar)
 INVENTORY     : 3 components · 3 endpoints · 1 IPC · 1 WebMCP · 1 Server Actions · 1 crypto
@@ -88,7 +89,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.4.0
+- uses: h4-labs/bundletrace@v0.5.0
   with:
     target: "dist/"
     format: sarif
@@ -100,14 +101,14 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
     sarif_file: bundletrace.sarif
 ```
 
-## Empirical Corpora (`n=102` Total Across 4 Ecosystems, 2026-12-25)
+## Empirical Corpora (`n=113` Total Across 4 Ecosystems, 2026-12-26)
 
-- [Interactive Explorer](https://h4-labs.github.io/bundletrace/) · [VSIX + Web (`n=83`)](docs/corpus-2026-12.md) · [Electron ASAR (`n=11`)](docs/electron-asar-2026-12.md) · [2-Layer Matrix (`asar-census` × `bundletrace`)](docs/electron-2layer-matrix-2026-12.md) · [Browser Extensions (`n=8`)](docs/browser-ext-2026-12.md) · [Cross-Version Drift (`n=8`)](docs/cross_version_diff_2026-12.md) · [Benchmarks JSON](docs/bench_2026-12.json)
-- **Combined offline sweep:** **`102` real public OSS artifacts** (`68` Open VSX `.vsix` + `15` minified npm web bundles + `11` Electron `app.asar` desktop builds + `8` MV2/MV3 browser extensions) totaling **`1,315.42 MiB` (`1.28 GiB`)**, **`26,789` JS files parsed** in **`24.60 s` wall-clock** (`53.5 MiB/s`, `0` crashes/panics).
-- **2-Layer Electron synthesis (`11/11` matched with [`asar-census`](https://github.com/h4-labs/asar-census)):** `bitwarden/clients` and `gitify-app/gitify` pass binary fuses (`RunAsNode=OFF`, `AsarInt=ON`, `OnlyAsar=ON`) and return `0` critical / `0` high inside `app.asar`, whereas `RocketChat/Rocket.Chat.Electron@4.20.0` passes the same binary fuses yet ships `519` sourcemaps and 6 `BrowserWindow` calls with `nodeIntegration: true` / `contextIsolation: false` (`app/main.js`) plus `axios@1.6.0` and `lodash@4.17.15`.
-- **Browser extensions (`n=8`, `27.11 MiB`, `1,867` JS in `0.40 s` = `67.0 MiB/s`):** `6/8` (`uBlock`, `darkreader`, `keepassxc-browser`, `violentmonkey`, `ghostery`, `libredirect`) returned `0` critical / `0` high.
-- **Open VSX + Web (`n=83`, `657.32 MiB`, `10,954` JS in `20.33 s`):** surfaced `174` native binaries (`12` unsigned PE/Mach-O, including byte-identical `crypt32-ia32.node` / `crypt32-x64.node` addons shared by `continue.continue@2.1.0` and `amazonwebservices.amazon-q-vscode@2.13.0`), `3` extensions matching exact offline CVEs (`lodash`/`axios`), and `5` extensions with MCP transport/OAuth markers.
-- **Deterministic fuzzing:** `50,000` `proptest` executions (`10,000` per target across `asar`, `crx`/ZIP, `native` PE/Mach-O/ELF/WASM, `har`, and `oxc` JS analyzer) completed with `0` panics.
+- [Interactive 6-Tab Explorer](https://h4-labs.github.io/bundletrace/) · [VSIX + Web (`n=83`)](docs/corpus-2026-12.md) · [Electron ASAR (`n=22`)](docs/electron-asar-2026-12.md) · [2-Layer Matrix (`22/22` `asar-census` × `bundletrace`)](docs/electron-2layer-matrix-2026-12.md) · [Browser Extensions (`n=8`)](docs/browser-ext-2026-12.md) · [Cross-Version Drift (`n=8`)](docs/cross_version_diff_2026-12.md) · [Benchmarks JSON](docs/bench_2026-12.json)
+- **Combined offline sweep:** **`113` real public OSS artifacts** (`68` Open VSX `.vsix` + `15` minified npm web bundles + `22` Electron `app.asar` desktop builds + `8` MV2/MV3 browser extensions) totaling **`2,992.97 MiB` (`2.92 GiB`)**, **`61,006` JS/TS files parsed** in **`31.85 s` wall-clock** (`94.0 MiB/s`, `0` crashes/panics).
+- **2-Layer Electron synthesis (`22/22` matched with [`asar-census`](https://github.com/h4-labs/asar-census), `2,308.54 MiB` / `48,185` JS in `11.12 s` = `207.6 MiB/s`):** `bitwarden/clients` and `gitify-app/gitify` pass binary fuses and return `0 / 0` inside `app.asar`; `RocketChat/Rocket.Chat.Electron@4.20.0` and `mifi/lossless-cut@v3.70.2` pass binary fuses yet set `nodeIntegration: true` / `contextIsolation: false` inside `app.asar`; `CherryHQ/cherry-studio@v2.2.12` exposes `8+` AI provider hosts, `5` `dangerouslyAllowBrowser: true` calls, and both `@modelcontextprotocol/sdk` and `@cursor/sdk` MCP transports.
+- **Official upstream schema validation (`0` errors across all 4 specs):** CycloneDX 1.7 (`bom-1.7.schema.json`, `0` dup `bom-ref`s across `5` real artifacts), SPDX 2.3 (`spdx-schema.json`, `0` dup `SPDXID`s), SARIF 2.1.0 (`sarif-2.1.0.json`), and OpenAPI 3.1.0 (`2022-10-07`).
+- **Open VSX + Web (`n=83`, `657.32 MiB`, `10,954` JS in `20.33 s`):** `174` native binaries (`12` unsigned PE/Mach-O, including byte-identical `crypt32-ia32.node` / `crypt32-x64.node` shared by `continue.continue@2.1.0` and `amazonwebservices.amazon-q-vscode@2.13.0`), `3` exact offline CVE hits (`lodash`/`axios`), and chunk-hash-normalized diffing cutting `7/8` consecutive Open VSX release pairs to `+0 / -0`.
+- **Browser extensions (`n=8`, `27.11 MiB`, `1,867` JS in `0.40 s`) & fuzzing:** `6/8` returned `0 / 0`; `50,000` `proptest` executions (`0` panics).
 
 ## Workspace Layout
 
