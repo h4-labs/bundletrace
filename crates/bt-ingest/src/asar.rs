@@ -271,7 +271,12 @@ pub fn should_keep_file(path: &str) -> bool {
     let fname = lower.rsplit('/').next().unwrap_or(&lower);
     matches!(
         fname,
-        "package.json" | "package-lock.json" | "manifest.json" | "extension.vsixmanifest"
+        "package.json"
+            | "package-lock.json"
+            | "pnpm-lock.yaml"
+            | "yarn.lock"
+            | "manifest.json"
+            | "extension.vsixmanifest"
     ) || crate::native::is_native_binary_path(&lower)
 }
 

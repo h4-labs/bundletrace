@@ -6,7 +6,10 @@ pub mod sourcemap;
 
 pub use asar::{build_synthetic_asar, read_asar_bytes, should_keep_file, AsarEntry, AsarError};
 pub use crx::{read_zip_or_crx_bytes, strip_crx_header, ArchiveError};
-pub use manifest::{parse_browser_manifest, parse_package_json, parse_package_lock_json};
+pub use manifest::{
+    parse_browser_manifest, parse_package_json, parse_package_lock_json, parse_pnpm_lock_yaml,
+    parse_yarn_lock,
+};
 pub use native::{inspect_native_binary, is_native_binary_path, NativeBinaryInfo};
 pub use sourcemap::{parse_sourcemap, SourceMapInfo};
 
@@ -81,7 +84,10 @@ pub fn classify_file_kind(path: &str) -> Option<IngestFileKind> {
         || lower.ends_with(".tsx")
     {
         Some(IngestFileKind::Js)
-    } else if lower.ends_with(".json") {
+    } else if lower.ends_with(".json")
+        || lower.ends_with("pnpm-lock.yaml")
+        || lower.ends_with("yarn.lock")
+    {
         Some(IngestFileKind::Json)
     } else if lower.ends_with(".html") || lower.ends_with(".htm") {
         Some(IngestFileKind::Html)
@@ -335,6 +341,10 @@ pub fn finalize_entries(
                     }
                 } else if fname == "package-lock.json" {
                     components.extend(parse_package_lock_json(&e.bytes, &e.path));
+                } else if fname == "pnpm-lock.yaml" {
+                    components.extend(parse_pnpm_lock_yaml(&e.bytes, &e.path));
+                } else if fname == "yarn.lock" {
+                    components.extend(parse_yarn_lock(&e.bytes, &e.path));
                 } else if fname == "manifest.json" {
                     if let Some(m) = parse_browser_manifest(&e.bytes, &e.path) {
                         if extension.is_none() {

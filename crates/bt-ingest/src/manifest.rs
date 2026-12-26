@@ -261,6 +261,132 @@ pub fn parse_browser_manifest(bytes: &[u8], _file_label: &str) -> Option<Manifes
     })
 }
 
+/// Parse pnpm-lock.yaml v6/v9 `packages:` entries into ComponentRecords without full YAML AST overhead.
+pub fn parse_pnpm_lock_yaml(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut in_packages = false;
+    for raw_line in text.lines() {
+        if raw_line.trim().is_empty() || raw_line.trim_start().starts_with('#') {
+            continue;
+        }
+        let indent = raw_line.len() - raw_line.trim_start().len();
+        let trimmed = raw_line.trim();
+        if indent == 0 {
+            in_packages = trimmed == "packages:";
+            continue;
+        }
+        if !in_packages || indent != 2 || !trimmed.ends_with(':') {
+            continue;
+        }
+        let key = trimmed.trim_end_matches(':').trim_matches(['\'', '"']);
+        // v6 uses `/pkg@1.2.3` or `/@scope/pkg@1.2.3`; v9 uses `pkg@1.2.3` or `@scope/pkg@1.2.3`.
+        let key = key.trim_start_matches('/');
+        // Strip peer-dep suffix like `(react@19.0.0)`
+        let base = key.split('(').next().unwrap_or(key).trim();
+        let Some((name, ver)) = base.rsplit_once('@') else {
+            continue;
+        };
+        if name.is_empty()
+            || ver.is_empty()
+            || !ver
+                .chars()
+                .next()
+                .map(|c| c.is_ascii_digit())
+                .unwrap_or(false)
+        {
+            continue;
+        }
+        if !seen.insert((name.to_string(), ver.to_string())) {
+            continue;
+        }
+        out.push(ComponentRecord {
+            purl: Some(npm_purl(name, Some(ver))),
+            name: name.to_string(),
+            version: Some(ver.to_string()),
+            source: "lockfile".to_string(),
+            license: None,
+            file: file_label.to_string(),
+            sha256: None,
+            confidence: Confidence::High,
+        });
+        if out.len() >= 5_000 {
+            break;
+        }
+    }
+    out
+}
+
+/// Parse yarn.lock (classic v1 and berry YAML) resolved package names and versions.
+pub fn parse_yarn_lock(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut cur_name: Option<String> = None;
+
+    for raw_line in text.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if !raw_line.starts_with(' ') && !raw_line.starts_with('\t') && trimmed.ends_with(':') {
+            let header = trimmed.trim_end_matches(':');
+            // Skip metadata header `__metadata:` in yarn berry.
+            if header == "__metadata" {
+                cur_name = None;
+                continue;
+            }
+            let first = header
+                .split(',')
+                .next()
+                .unwrap_or(header)
+                .trim()
+                .trim_matches('"');
+            // Handle yarn berry `pkg@npm:^1.0.0` or classic `pkg@^1.0.0` or `@scope/pkg@^1.0.0`.
+            let name = if let Some(rest) = first.strip_prefix('@') {
+                rest.find('@').map(|idx| format!("@{}", &rest[..idx]))
+            } else {
+                first.find('@').map(|idx| first[..idx].to_string())
+            };
+            cur_name = name.filter(|n| !n.is_empty());
+            continue;
+        }
+        if let Some(name) = cur_name.clone() {
+            let ver_opt = trimmed
+                .strip_prefix("version:")
+                .or_else(|| trimmed.strip_prefix("version "))
+                .map(|v| v.trim().trim_matches(['"', '\'']));
+            if let Some(ver) = ver_opt {
+                if !ver.is_empty()
+                    && ver
+                        .chars()
+                        .next()
+                        .map(|c| c.is_ascii_digit())
+                        .unwrap_or(false)
+                    && seen.insert((name.clone(), ver.to_string()))
+                {
+                    out.push(ComponentRecord {
+                        purl: Some(npm_purl(&name, Some(ver))),
+                        name,
+                        version: Some(ver.to_string()),
+                        source: "lockfile".to_string(),
+                        license: None,
+                        file: file_label.to_string(),
+                        sha256: None,
+                        confidence: Confidence::High,
+                    });
+                    if out.len() >= 5_000 {
+                        break;
+                    }
+                }
+                cur_name = None;
+            }
+        }
+    }
+    out
+}
+
 fn inspect_csp(csp: &str, issues: &mut Vec<String>) {
     let lower = csp.to_ascii_lowercase();
     if lower.contains("'unsafe-eval'") {
@@ -277,5 +403,52 @@ fn inspect_csp(csp: &str, issues: &mut Vec<String>) {
     }
     if lower.contains("script-src *") || lower.contains("default-src *") {
         issues.push("CSP permits wildcard script/default source".to_string());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_pnpm_v9_and_yarn_lockfiles() {
+        let pnpm = br#"lockfileVersion: '9.0'
+packages:
+  next@15.5.6:
+    resolution: {integrity: sha512-abc}
+  '@scope/pkg@2.1.0(react@19.0.0)':
+    resolution: {integrity: sha512-def}
+  /lodash@4.17.19:
+    resolution: {integrity: sha512-ghi}
+snapshots:
+  next@15.5.6: {}
+"#;
+        let comps = parse_pnpm_lock_yaml(pnpm, "pnpm-lock.yaml");
+        assert_eq!(comps.len(), 3);
+        assert!(comps
+            .iter()
+            .any(|c| c.name == "next" && c.version.as_deref() == Some("15.5.6")));
+        assert!(comps
+            .iter()
+            .any(|c| c.name == "@scope/pkg" && c.version.as_deref() == Some("2.1.0")));
+        assert!(comps
+            .iter()
+            .any(|c| c.name == "lodash" && c.version.as_deref() == Some("4.17.19")));
+
+        let yarn = br#"# yarn lockfile v1
+"axios@^1.6.0", "axios@^1.6.2":
+  version "1.6.0"
+
+"@modelcontextprotocol/sdk@npm:^1.0.0":
+  version: 1.24.0
+"#;
+        let ycomps = parse_yarn_lock(yarn, "yarn.lock");
+        assert_eq!(ycomps.len(), 2);
+        assert!(ycomps
+            .iter()
+            .any(|c| c.name == "axios" && c.version.as_deref() == Some("1.6.0")));
+        assert!(ycomps.iter().any(
+            |c| c.name == "@modelcontextprotocol/sdk" && c.version.as_deref() == Some("1.24.0")
+        ));
     }
 }
