@@ -207,7 +207,7 @@ function init(){
   const totalJs = (t.jsFilesParsed||0) + ((EL&&EL.totals&&EL.totals.jsParsed)||0) + ((BX&&BX.totals&&BX.totals.jsParsed)||0);
   const totalMs = (t.wallMsSum||0) + ((EL&&EL.totals&&EL.totals.wallMsSum)||0) + ((BX&&BX.totals&&BX.totals.wallMsSum)||0);
   document.getElementById("subtitle").textContent =
-    `${totalArtifacts} artifacts across 4 ecosystems (${D.vsixCount} .vsix + ${D.webBundleCount} web .js + ${(EL&&EL.appsScanned)||0} Electron .asar + ${(BX&&BX.extensionsScanned)||0} browser ext) · ${totalMiB.toFixed(1)} MiB · ${fmt(totalJs)} JS files in ${(totalMs/1000).toFixed(2)}s · bundletrace v0.5.0 (${D.engine})`;
+    `${totalArtifacts} artifacts across 4 ecosystems (${D.vsixCount} .vsix + ${D.webBundleCount} web .js + ${(EL&&EL.appsScanned)||0} Electron .asar + ${(BX&&BX.extensionsScanned)||0} browser ext) · ${totalMiB.toFixed(1)} MiB · ${fmt(totalJs)} JS files in ${(totalMs/1000).toFixed(2)}s · bundletrace v0.6.0 (${D.engine})`;
   document.getElementById("kpis").innerHTML = [
     ["Artifacts Scanned", fmt(D.artifactsScanned), "var(--accent)"],
     ["JS Files Parsed", fmt(t.jsFilesParsed), "var(--fg)"],

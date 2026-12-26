@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.6.0] - 2026-12-26
+
+- **4.5× real-world speedup with zero semantic drift (`bt-core`, `bt-js`):** added `O(log L)` `LineIndex` (`offset -> (line, col)`), single-pass `RegexSet` secret prefilter in `detect_secret`, `str::is_ascii()` fast-path in `scan_hidden_unicode`, and removed the unused `oxc_semantic` pass. Verified exact full-JSON equality across `saoudrizwan.claude-dev` (`3,770.4 ms -> 834.6 ms` 5-run median, `4.5×`), `rooveterinaryinc.roo-cline` (`2,319.2 ms -> 711.5 ms`), `eamodio.gitlens` (`305.5 ms -> 190.0 ms`, faster than naive Python byte-regex `191.8 ms`), `ms-python.python` (`148.3 ms -> 120.8 ms`), and `ritwickdey.liveserver` (`135.3 ms -> 120.9 ms`). The 22-app Electron `app.asar` sweep dropped from `11.12 s` (`207.6 MiB/s`) to **`8.71 s` (`264.9 MiB/s`)**.
+- **9 verified offline CVEs with exact per-CVE CWEs (`bt-js::advisories`):** replaced hardcoded `CWE-502` with accurate CWE mappings (`CWE-502`, `CWE-94`, `CWE-918`, `CWE-1333`, `CWE-400`) and added `CVE-2025-27152` (`axios < 0.30.0` / `1.0.0..1.8.1`), `CVE-2024-21538` (`cross-spawn`), `CVE-2024-37890` (`ws`), `CVE-2024-45296` (`path-to-regexp`), and `CVE-2024-45590` (`body-parser`). Surfaced **`16` version-range matches across `7/22` Electron apps** and **`7` across `5/68` Open VSX extensions** (incl. `axios@1.7.4` in `hashicorp.terraform` and `axios@0.21.0` in `tabnine.tabnine-vscode`; reachability triage still required).
+- **CI & packaging verification:** added official 4-schema CI validation (`scripts/validate_schemas.py` with cache & retry across `CycloneDX 1.7`, `SPDX 2.3`, `SARIF 2.1.0`, `OpenAPI 3.1.0`), `node --test npm/cli.test.js` offline launcher/checksum tests, explicit `Regulation (EU) 2024/2847` citation in `--format cra` header, and fixed `Electron ASAR` tag-column wrapping on `docs/site`.
+
 ## [0.5.0] - 2026-12-26
 
 - **SPDX 2.3 JSON SBOM export (`--format spdx`, `bt-emit::spdx`):** validated with `0` errors and `0` duplicate `SPDXID`s against the official `spdx-schema.json` (v2.3) across `sample`, `RocketChat` (`437` pkgs), and `bitwarden` (`43` pkgs); shares SPDX license list with `cyclonedx.rs`. All 4 major enterprise schemas (`CycloneDX 1.7`, `SPDX 2.3`, `SARIF 2.1.0`, `OpenAPI 3.1.0`) pass official validation with `0` errors.
