@@ -94,7 +94,7 @@ def main() -> int:
             "bundletraceThroughputMiBs": round(sz_mib / max(bt_med / 1000.0, 0.001), 1),
             "pythonRegexCryptoHits": py_c,
             "pythonRegexUrlHits": py_u,
-            "note": "bundletrace parses full AST/scopes via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering.",
+            "note": "bundletrace parses full AST via oxc, computes SHA-256 digests, checks native binaries, CycloneDX/SBOM, taint, Unicode, and emits JSON; Python baseline only runs two raw byte regexes with zero AST or false-positive filtering.",
         })
         print(f"{os.path.basename(p):42s} {sz_mib:5.1f}M  bt={bt_med:6.1f}ms  py_regex={py_med:6.1f}ms", flush=True)
 
