@@ -57,7 +57,8 @@ bundletrace export report.json --format sarif --out report.sarif
 bundletrace export report.json --format html --out report.html
 bundletrace export report.json --format cra --out eu-cra-readiness.md
 
-# Gate CI on Shadow APIs, exact offline CVEs, baseline regressions, or release-to-release surface drift
+# Gate CI on Shadow APIs, exact offline CVEs, policy configs, baseline regressions, or release-to-release surface drift
+bundletrace scan ./dist --config .bundletrace.yaml --min-confidence high --ignore-rule BT-SC-UNICODE-001 --ignore-path locale-data/
 bundletrace scan ./dist --baseline prev-report.json --github-summary --fail-on high
 bundletrace reconcile ./dist --har capture.har --openapi openapi.yaml --fail-on high
 bundletrace audit-cve ./dist --fail-on critical
@@ -90,11 +91,14 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.9.0
+- uses: h4-labs/bundletrace@v0.10.0
   with:
     target: "dist/"
     format: sarif
     output: bundletrace.sarif
+    config: ".bundletrace.yaml"      # optional: auto-discovers .bundletrace.{yaml,yml,json}
+    ignore-rules: "BT-MAP-001"       # optional: comma-separated rule IDs
+    min-confidence: "high"           # optional: high | heuristic
     baseline: "baseline-report.json" # optional: fail only on new findings
     github-summary: "true"
     fail-on: high

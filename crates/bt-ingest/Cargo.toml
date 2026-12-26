@@ -3,6 +3,8 @@ name = "bt-ingest"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 description = "Safe bounded parsers for web bundles, sourcemaps, Electron ASAR, VSIX, and CRX archives"
 
 [dependencies]

@@ -102,6 +102,28 @@ pub enum Confidence {
     Heuristic,
 }
 
+impl Confidence {
+    pub fn meets(self, min: Confidence) -> bool {
+        matches!(
+            (self, min),
+            (Confidence::High, _) | (Confidence::Heuristic, Confidence::Heuristic)
+        )
+    }
+}
+
+impl FromStr for Confidence {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "high" => Ok(Confidence::High),
+            "heuristic" | "low" => Ok(Confidence::Heuristic),
+            other => Err(format!(
+                "invalid confidence '{other}' (expected high|heuristic)"
+            )),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum RouteSource {

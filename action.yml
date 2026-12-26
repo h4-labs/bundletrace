@@ -41,10 +41,22 @@ inputs:
     description: "Append a Markdown summary table to GITHUB_STEP_SUMMARY"
     required: false
     default: "false"
-  version:
-    description: "Release version tag (for example v0.9.0); set 'source' to build from local checkout"
+  config:
+    description: "Optional policy config file (.bundletrace.yaml/.yml/.json)"
     required: false
-    default: "v0.9.0"
+    default: ""
+  ignore-rules:
+    description: "Comma-separated rule IDs to suppress (e.g. BT-SC-UNICODE-001,BT-MAP-001)"
+    required: false
+    default: ""
+  min-confidence:
+    description: "Minimum finding confidence to retain (high or heuristic)"
+    required: false
+    default: ""
+  version:
+    description: "Release version tag (for example v0.10.0); set 'source' to build from local checkout"
+    required: false
+    default: "v0.10.0"
 
 outputs:
   report-path:
@@ -67,6 +79,9 @@ runs:
         BT_FAIL_ON: ${{ inputs.fail-on }}
         BT_BASELINE: ${{ inputs.baseline }}
         BT_GITHUB_SUMMARY: ${{ inputs.github-summary }}
+        BT_CONFIG: ${{ inputs.config }}
+        BT_IGNORE_RULES: ${{ inputs.ignore-rules }}
+        BT_MIN_CONFIDENCE: ${{ inputs.min-confidence }}
         BT_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
@@ -97,5 +112,14 @@ runs:
         if [ -n "$BT_FAIL_ON" ]; then ARGS+=(--fail-on "$BT_FAIL_ON"); fi
         if [ -n "$BT_BASELINE" ]; then ARGS+=(--baseline "$BT_BASELINE"); fi
         if [ "$BT_GITHUB_SUMMARY" = "true" ]; then ARGS+=(--github-summary); fi
+        if [ -n "$BT_CONFIG" ]; then ARGS+=(--config "$BT_CONFIG"); fi
+        if [ -n "$BT_MIN_CONFIDENCE" ]; then ARGS+=(--min-confidence "$BT_MIN_CONFIDENCE"); fi
+        if [ -n "$BT_IGNORE_RULES" ]; then
+          IFS=',' read -ra RULES <<< "$BT_IGNORE_RULES"
+          for r in "${RULES[@]}"; do
+            r="$(echo "$r" | xargs)"
+            if [ -n "$r" ]; then ARGS+=(--ignore-rule "$r"); fi
+          done
+        fi
         echo "report-path=${BT_OUTPUT}" >> "$GITHUB_OUTPUT"
         "$BIN" "${ARGS[@]}"

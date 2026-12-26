@@ -3,6 +3,8 @@ name = "bt-diff"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 description = "Release-to-release surface drift and Bundle/HAR/OpenAPI shadow-API reconciliation"
 
 [dependencies]

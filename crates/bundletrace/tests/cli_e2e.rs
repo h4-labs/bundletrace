@@ -322,3 +322,98 @@ fn baseline_suppresses_unchanged_findings_and_github_summary_writes_table() {
 
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn policy_config_ignore_rules_and_min_confidence() {
+    let tmp = std::env::temp_dir().join(format!("bt_e2e_policy_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let app = tmp.join("app");
+    fs::create_dir_all(app.join("locale-data")).unwrap();
+    fs::write(
+        app.join("package.json"),
+        r#"{"name":"policy-app","version":"1.0.0"}"#,
+    )
+    .unwrap();
+    fs::write(
+        app.join("main.js"),
+        r#"const crypto = require('crypto'); crypto.createHash('md5');"#,
+    )
+    .unwrap();
+    fs::write(
+        app.join("locale-data/fr.js"),
+        r#"const { BrowserWindow } = require('electron'); new BrowserWindow({ webPreferences: { nodeIntegration: true } });"#,
+    )
+    .unwrap();
+    // Policy config ignores BT-CRYPTO-001 and locale-data/, with fail_on: high.
+    let cfg_path = tmp.join(".bundletrace.yaml");
+    fs::write(
+        &cfg_path,
+        "fail_on: high\nmin_confidence: high\nignore_rules:\n  - bt-crypto-001\nignore_paths:\n  - locale-data/\n",
+    )
+    .unwrap();
+
+    let out = Command::new(bin())
+        .args([
+            "scan",
+            app.to_str().unwrap(),
+            "--config",
+            cfg_path.to_str().unwrap(),
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "expected policy config to suppress findings and exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let rep: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(rep["findings"].as_array().unwrap().len(), 0);
+    assert!(rep["stats"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|w| w.as_str().unwrap_or("").contains("policy filtered")));
+
+    // CLI flag --min-confidence high drops heuristic findings (e.g. BT-IPC-001).
+    let ipc_app = tmp.join("ipc-app");
+    fs::create_dir_all(&ipc_app).unwrap();
+    fs::write(
+        ipc_app.join("main.js"),
+        r#"const { ipcMain } = require('electron'); ipcMain.handle('ping', (_e, x) => x);"#,
+    )
+    .unwrap();
+    let all_out = Command::new(bin())
+        .args(["scan", ipc_app.to_str().unwrap(), "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(all_out.status.success());
+    let all_rep: Value = serde_json::from_slice(&all_out.stdout).unwrap();
+    assert!(all_rep["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["confidence"] == "heuristic"));
+
+    let high_out = Command::new(bin())
+        .args([
+            "scan",
+            ipc_app.to_str().unwrap(),
+            "--min-confidence",
+            "high",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(high_out.status.success());
+    let high_rep: Value = serde_json::from_slice(&high_out.stdout).unwrap();
+    assert!(high_rep["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|f| f["confidence"] == "high"));
+
+    let _ = fs::remove_dir_all(&tmp);
+}

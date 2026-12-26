@@ -3,6 +3,8 @@ name = "bt-js"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 description = "Deterministic oxc AST, semantic taint, API/IPC/WebMCP/RSC/CBOM analyzer for bundled JS/TS"
 
 [dependencies]

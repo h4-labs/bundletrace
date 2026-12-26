@@ -111,6 +111,18 @@ enum Commands {
         /// Exit with code 1 when any finding meets or exceeds this severity
         #[arg(long)]
         fail_on: Option<Severity>,
+        /// Optional policy config file (.bundletrace.yaml/.yml/.json; auto-discovered in cwd if omitted)
+        #[arg(long)]
+        config: Option<PathBuf>,
+        /// Suppress findings matching this rule ID (repeatable, case-insensitive)
+        #[arg(long = "ignore-rule")]
+        ignore_rules: Vec<String>,
+        /// Suppress findings whose file path contains this substring (repeatable)
+        #[arg(long = "ignore-path")]
+        ignore_paths: Vec<String>,
+        /// Retain only findings meeting this confidence level (high or heuristic)
+        #[arg(long)]
+        min_confidence: Option<Confidence>,
         /// Optional baseline bundletrace JSON report; suppresses unchanged finding fingerprints
         #[arg(long)]
         baseline: Option<PathBuf>,
@@ -883,6 +895,91 @@ fn check_threshold(max_sev: Option<Severity>, fail_on: Option<Severity>) -> bool
     }
 }
 
+#[derive(Debug, Default, serde::Deserialize)]
+struct ScanConfig {
+    fail_on: Option<Severity>,
+    min_confidence: Option<Confidence>,
+    #[serde(default)]
+    ignore_rules: Vec<String>,
+    #[serde(default)]
+    ignore_paths: Vec<String>,
+}
+
+fn load_scan_config(explicit: Option<&Path>) -> Result<Option<(PathBuf, ScanConfig)>> {
+    let path = if let Some(p) = explicit {
+        p.to_path_buf()
+    } else {
+        let candidates = [".bundletrace.yaml", ".bundletrace.yml", ".bundletrace.json"];
+        let Some(found) = candidates
+            .into_iter()
+            .map(PathBuf::from)
+            .find(|p| p.is_file())
+        else {
+            return Ok(None);
+        };
+        found
+    };
+    let text = fs::read_to_string(&path)
+        .with_context(|| format!("read policy config {}", path.display()))?;
+    let cfg: ScanConfig = if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+    {
+        serde_json::from_str(&text)
+            .with_context(|| format!("parse JSON policy config {}", path.display()))?
+    } else {
+        serde_yaml_ng::from_str(&text)
+            .with_context(|| format!("parse YAML policy config {}", path.display()))?
+    };
+    Ok(Some((path, cfg)))
+}
+
+fn apply_policy_filters(
+    report: &mut ScanReport,
+    ignore_rules: &[String],
+    ignore_paths: &[String],
+    min_confidence: Option<Confidence>,
+) -> usize {
+    if ignore_rules.is_empty() && ignore_paths.is_empty() && min_confidence.is_none() {
+        return 0;
+    }
+    let rule_set: BTreeSet<String> = ignore_rules
+        .iter()
+        .map(|r| r.trim().to_ascii_uppercase())
+        .filter(|r| !r.is_empty())
+        .collect();
+    let path_filters: Vec<String> = ignore_paths
+        .iter()
+        .map(|p| p.trim().to_ascii_lowercase())
+        .filter(|p| !p.is_empty())
+        .collect();
+    let before = report.findings.len();
+    report.findings.retain(|f| {
+        if rule_set.contains(&f.rule_id.to_ascii_uppercase()) {
+            return false;
+        }
+        let file_lower = f.file.to_ascii_lowercase();
+        if path_filters.iter().any(|p| file_lower.contains(p)) {
+            return false;
+        }
+        if let Some(min_c) = min_confidence {
+            if !f.confidence.meets(min_c) {
+                return false;
+            }
+        }
+        true
+    });
+    let filtered = before - report.findings.len();
+    if filtered > 0 {
+        report
+            .stats
+            .warnings
+            .push(format!("policy filtered {filtered} findings"));
+    }
+    filtered
+}
+
 fn apply_baseline(report: &mut ScanReport, baseline_path: &Path) -> Result<usize> {
     let text = fs::read_to_string(baseline_path)
         .with_context(|| format!("read baseline report {}", baseline_path.display()))?;
@@ -1114,11 +1211,33 @@ fn run() -> Result<ExitCode> {
             out,
             tlp,
             fail_on,
+            config,
+            ignore_rules,
+            ignore_paths,
+            min_confidence,
             baseline,
             github_summary,
             max_file_bytes,
             max_files,
         } => {
+            let loaded_cfg = load_scan_config(config.as_deref())?;
+            let (cfg_path, cfg) = match loaded_cfg {
+                Some((p, c)) => (Some(p), c),
+                None => (None, ScanConfig::default()),
+            };
+            let effective_fail_on = fail_on.or(cfg.fail_on);
+            let effective_min_conf = min_confidence.or(cfg.min_confidence);
+            let mut effective_ignore_rules = cfg.ignore_rules;
+            effective_ignore_rules.extend(ignore_rules);
+            let mut effective_ignore_paths = cfg.ignore_paths;
+            effective_ignore_paths.extend(ignore_paths);
+            if let Some(ref p) = cfg_path {
+                logger.info(
+                    "config_loaded",
+                    "loaded policy config",
+                    &[("path", json!(p.display().to_string()))],
+                );
+            }
             let mut limits = ScanLimits::default();
             if let Some(m) = max_file_bytes {
                 limits.max_file_bytes = m;
@@ -1160,6 +1279,20 @@ fn run() -> Result<ExitCode> {
                     .then_with(|| a.line.cmp(&b.line))
             });
 
+            let filtered = apply_policy_filters(
+                &mut report,
+                &effective_ignore_rules,
+                &effective_ignore_paths,
+                effective_min_conf,
+            );
+            if filtered > 0 {
+                logger.info(
+                    "policy_filtered",
+                    "suppressed findings via policy filters",
+                    &[("filtered", json!(filtered))],
+                );
+            }
+
             if let Some(bp) = &baseline {
                 let suppressed = apply_baseline(&mut report, bp)?;
                 logger.info(
@@ -1186,7 +1319,7 @@ fn run() -> Result<ExitCode> {
                 ],
             );
 
-            if check_threshold(report.max_severity(), fail_on) {
+            if check_threshold(report.max_severity(), effective_fail_on) {
                 Ok(ExitCode::from(1))
             } else {
                 Ok(ExitCode::SUCCESS)

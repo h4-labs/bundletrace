@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0] - 2026-12-26
+
+- **Policy Config & Filtering Controls (`.bundletrace.yaml` / `--config`, `--ignore-rule`, `--ignore-path`, `--min-confidence`):**
+  - Added YAML/JSON `ScanConfig` loaded via `--config <path>` or auto-discovered from `.bundletrace.yaml`, `.bundletrace.yml`, or `.bundletrace.json` in the working directory (zero new external dependencies).
+  - Added repeatable `--ignore-rule <ID>` (case-insensitive) and `--ignore-path <substr>`, plus `--min-confidence high|heuristic` (implemented `FromStr` and `Confidence::meets` in `bt-core`), applied before `--baseline`, `--github-summary`, output rendering, and effective `--fail-on`.
+  - Wired `config`, `ignore-rules`, and `min-confidence` inputs in `action.yml` (default `v0.10.0`).
+- **Workspace Packaging Metadata:** added `version = "0.10.0"` on internal workspace deps and inherited `repository`/`homepage` across all 7 crates for clean `cargo package` / `crates.io` readiness.
+
 ## [0.9.0] - 2026-12-26
 
 - **CI Baseline Suppression (`--baseline <report.json>`):** suppresses unchanged finding fingerprints from an existing `bundletrace` JSON report, records suppression count in `stats.warnings`, and gates `--fail-on` strictly on newly introduced findings so teams can adopt CI gating immediately without legacy backlog churn.
