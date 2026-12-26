@@ -53,6 +53,17 @@ function sha256File(filePath) {
   return hash.digest("hex");
 }
 
+function verifyChecksum(sumsText, asset, archivePath) {
+  const line = sumsText.split(/\r?\n/).find((l) => l.trim().endsWith(asset));
+  if (!line) throw new Error(`Missing checksum entry for ${asset}`);
+  const expected = line.trim().split(/\s+/)[0].toLowerCase();
+  const actual = sha256File(archivePath).toLowerCase();
+  if (actual !== expected) {
+    throw new Error(`Checksum mismatch for ${asset}: expected ${expected}, got ${actual}`);
+  }
+  return actual;
+}
+
 async function ensureBinary() {
   const override = process.env.BUNDLETRACE_BIN;
   if (override && fs.existsSync(override)) return override;
@@ -72,13 +83,11 @@ async function ensureBinary() {
   await download(`${base}/${asset}`, archivePath);
 
   const sumsText = fs.readFileSync(sumsPath, "utf8");
-  const line = sumsText.split(/\r?\n/).find((l) => l.trim().endsWith(asset));
-  if (!line) throw new Error(`Missing checksum entry for ${asset}`);
-  const expected = line.trim().split(/\s+/)[0].toLowerCase();
-  const actual = sha256File(archivePath).toLowerCase();
-  if (actual !== expected) {
-    fs.unlinkSync(archivePath);
-    throw new Error(`Checksum mismatch for ${asset}: expected ${expected}, got ${actual}`);
+  try {
+    verifyChecksum(sumsText, asset, archivePath);
+  } catch (err) {
+    if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
+    throw err;
   }
 
   if (archive === "tar.gz") {
@@ -98,12 +107,16 @@ async function ensureBinary() {
   return binPath;
 }
 
-ensureBinary()
-  .then((bin) => {
-    const r = spawnSync(bin, process.argv.slice(2), { stdio: "inherit" });
-    process.exit(r.status === null ? 1 : r.status);
-  })
-  .catch((err) => {
-    console.error(`bundletrace launcher error: ${err.message}`);
-    process.exit(2);
-  });
+if (require.main === module) {
+  ensureBinary()
+    .then((bin) => {
+      const r = spawnSync(bin, process.argv.slice(2), { stdio: "inherit" });
+      process.exit(r.status === null ? 1 : r.status);
+    })
+    .catch((err) => {
+      console.error(`bundletrace launcher error: ${err.message}`);
+      process.exit(2);
+    });
+} else {
+  module.exports = { platformInfo, sha256File, verifyChecksum, ensureBinary };
+}

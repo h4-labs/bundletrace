@@ -11,6 +11,9 @@
   "bin": {
     "bundletrace": "./cli.js"
   },
+  "scripts": {
+    "test": "node --test cli.test.js"
+  },
   "files": [
     "cli.js"
   ],
