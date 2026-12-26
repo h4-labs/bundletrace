@@ -21,7 +21,7 @@ SCHEMAS = {
     "jsf-0.82.schema.json": "https://raw.githubusercontent.com/CycloneDX/specification/1.7/schema/jsf-0.82.schema.json",
     "spdx.schema.json": "https://raw.githubusercontent.com/CycloneDX/specification/1.7/schema/spdx.schema.json",
     "spdx-2.3.schema.json": "https://raw.githubusercontent.com/spdx/spdx-spec/v2.3.1/schemas/spdx-schema.json",
-    "sarif-2.1.0.json": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+    "sarif-2.1.0.json": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
     "openapi-3.1.schema.json": "https://spec.openapis.org/oas/3.1/schema/2022-10-07",
 }
 

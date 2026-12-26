@@ -5,7 +5,9 @@ use bt_core::{ScanReport, Severity};
 /// without claiming legal conformity or certification.
 pub fn emit_cra_markdown(report: &ScanReport) -> String {
     let mut lines = Vec::new();
-    lines.push("# EU CRA Technical Readiness Evidence Snapshot (Regulation (EU) 2024/2847)".to_string());
+    lines.push(
+        "# EU CRA Technical Readiness Evidence Snapshot (Regulation (EU) 2024/2847)".to_string(),
+    );
     lines.push(String::new());
     lines.push(format!(
         "- **Artifact:** `{}` (`{}`)",
