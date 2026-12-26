@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T00:59:13Z",
+  "generatedAt": "2026-12-26T04:36:18Z",
   "appsScanned": 22,
   "skipped": [
     {
@@ -12,8 +12,13 @@
   "totals": {
     "asarMiB": 2308.54,
     "jsParsed": 48185,
-    "wallMsSum": 8713.37,
+    "wallMsSum": 8994.57,
     "ipcChannels": 837,
+    "ipcBridges": 464,
+    "ipcPaired": 163,
+    "ipcOrphan": 59,
+    "ipcDangling": 242,
+    "ipcFlagged": 7,
     "externalServices": 722,
     "endpoints": 89,
     "nativeBinaries": 33,
@@ -28,7 +33,7 @@
       "asset": "electron-fiddle_0.39.0_amd64.deb",
       "asarBytes": 21928002,
       "asarSha256": "fb1e39dea466dae3c4b6717c52f66a74adabb927bd2bdbcd8e31c74cf4f1528a",
-      "wallMs": 186.67,
+      "wallMs": 200.22,
       "jsParsed": 89,
       "parseErrors": 17,
       "bundlers": [
@@ -59,7 +64,12 @@
         "BT-MAP-001": 1,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 1
+      "warningsCount": 1,
+      "ipcBridges": 9,
+      "ipcPaired": 9,
+      "ipcOrphan": 0,
+      "ipcDangling": 0,
+      "ipcFlagged": 0
     },
     {
       "repo": "gitify-app/gitify",
@@ -67,7 +77,7 @@
       "asset": "gitify_8.4.0_amd64.deb",
       "asarBytes": 7545142,
       "asarSha256": "db19d943143dc5517c020a9f14483b521ddfce06be049e92015d0a06fa96a945",
-      "wallMs": 58.44,
+      "wallMs": 61.71,
       "jsParsed": 269,
       "parseErrors": 0,
       "bundlers": [
@@ -97,7 +107,12 @@
         "BT-MAP-001": 58,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 58
+      "warningsCount": 58,
+      "ipcBridges": 1,
+      "ipcPaired": 0,
+      "ipcOrphan": 0,
+      "ipcDangling": 1,
+      "ipcFlagged": 0
     },
     {
       "repo": "SpacingBat3/WebCord",
@@ -105,7 +120,7 @@
       "asset": "webcord_5.0.3_amd64.deb",
       "asarBytes": 4990475,
       "asarSha256": "fc1e90829dabce218d56bf45bd2e1e2b95343c5e953c1373a25aa0d8fb4871bf",
-      "wallMs": 31.96,
+      "wallMs": 31.12,
       "jsParsed": 202,
       "parseErrors": 2,
       "bundlers": [
@@ -135,7 +150,12 @@
         "BT-POSTMSG-001": 1,
         "BT-MAP-001": 3
       },
-      "warningsCount": 3
+      "warningsCount": 3,
+      "ipcBridges": 11,
+      "ipcPaired": 3,
+      "ipcOrphan": 0,
+      "ipcDangling": 8,
+      "ipcFlagged": 0
     },
     {
       "repo": "sindresorhus/caprine",
@@ -143,7 +163,7 @@
       "asset": "caprine_2.61.0_amd64.deb",
       "asarBytes": 23424259,
       "asarSha256": "2127ef59c55752a00ed6dcd9b45e9740149f53fe48ade0da557bc03313cb61b7",
-      "wallMs": 101.03,
+      "wallMs": 105.58,
       "jsParsed": 3767,
       "parseErrors": 5,
       "bundlers": [
@@ -176,7 +196,12 @@
         "BT-MAP-001": 213,
         "BT-SC-ENVDUMP-001": 4
       },
-      "warningsCount": 250
+      "warningsCount": 250,
+      "ipcBridges": 3,
+      "ipcPaired": 1,
+      "ipcOrphan": 0,
+      "ipcDangling": 2,
+      "ipcFlagged": 0
     },
     {
       "repo": "triliumnext/Trilium",
@@ -184,7 +209,7 @@
       "asset": "TriliumNotes-v0.109.0-linux-x64.deb",
       "asarBytes": 154477028,
       "asarSha256": "0db86b2869163ab8dbc7ea92e8e0577f41cf5c41c99ab3b5c6374a2740ea1fae",
-      "wallMs": 669.16,
+      "wallMs": 709.2,
       "jsParsed": 1702,
       "parseErrors": 0,
       "bundlers": [
@@ -201,23 +226,29 @@
       "ipcChannels": 147,
       "cryptoAssets": 46,
       "weakCrypto": 9,
-      "findingsTotal": 98,
+      "findingsTotal": 101,
       "sevCounts": {
         "critical": 0,
-        "high": 6,
+        "high": 9,
         "medium": 87,
         "low": 5,
         "info": 0
       },
       "ruleCounts": {
         "BT-CRYPTO-001": 9,
+        "BT-IPC-003": 3,
         "BT-SC-UNICODE-001": 4,
         "BT-TAINT-SHELL-001": 1,
         "BT-IPC-001": 59,
         "BT-POSTMSG-001": 20,
         "BT-SC-ENVDUMP-001": 5
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 78,
+      "ipcPaired": 64,
+      "ipcOrphan": 2,
+      "ipcDangling": 12,
+      "ipcFlagged": 3
     },
     {
       "repo": "mattermost/desktop",
@@ -225,7 +256,7 @@
       "asset": "mattermost-desktop_6.4.3-1_amd64.deb",
       "asarBytes": 10666108,
       "asarSha256": "d0fd708af47f9c9a6c70bf0984392628bd91421589e4eb4de417c73a232cfceb",
-      "wallMs": 59.25,
+      "wallMs": 62.97,
       "jsParsed": 50,
       "parseErrors": 0,
       "bundlers": [
@@ -255,7 +286,12 @@
         "BT-POSTMSG-001": 1,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 107,
+      "ipcPaired": 0,
+      "ipcOrphan": 0,
+      "ipcDangling": 107,
+      "ipcFlagged": 0
     },
     {
       "repo": "jgraph/drawio-desktop",
@@ -263,7 +299,7 @@
       "asset": "drawio-amd64-33.0.9.deb",
       "asarBytes": 83585280,
       "asarSha256": "b4ace047e2c284714487d74e7d6c4b5f3632a8e4069d1facb92a2ccd9ecda6c1",
-      "wallMs": 421.98,
+      "wallMs": 451.17,
       "jsParsed": 662,
       "parseErrors": 0,
       "bundlers": [],
@@ -291,7 +327,12 @@
         "BT-POSTMSG-001": 4,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 22,
+      "ipcPaired": 2,
+      "ipcOrphan": 19,
+      "ipcDangling": 1,
+      "ipcFlagged": 0
     },
     {
       "repo": "RocketChat/Rocket.Chat.Electron",
@@ -299,7 +340,7 @@
       "asset": "rocketchat-4.20.0-linux-amd64.deb",
       "asarBytes": 108378318,
       "asarSha256": "1628c155f24307a0419fecd653d0b024aa5c496afe8ddd3bb512ba17b146eb66",
-      "wallMs": 289.86,
+      "wallMs": 307.57,
       "jsParsed": 3319,
       "parseErrors": 23,
       "bundlers": [
@@ -334,7 +375,12 @@
         "BT-MAP-001": 519,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 909
+      "warningsCount": 909,
+      "ipcBridges": 35,
+      "ipcPaired": 7,
+      "ipcOrphan": 1,
+      "ipcDangling": 27,
+      "ipcFlagged": 0
     },
     {
       "repo": "bitwarden/clients",
@@ -342,7 +388,7 @@
       "asset": "oss-Bitwarden-2026.11.2-amd64.deb",
       "asarBytes": 96905991,
       "asarSha256": "a1731d191cfad7f765656c2a9a983c883572298eaa9537ee790a97871e3046c9",
-      "wallMs": 370.73,
+      "wallMs": 389.45,
       "jsParsed": 102,
       "parseErrors": 19,
       "bundlers": [
@@ -358,22 +404,28 @@
       "ipcChannels": 91,
       "cryptoAssets": 15,
       "weakCrypto": 0,
-      "findingsTotal": 52,
+      "findingsTotal": 53,
       "sevCounts": {
         "critical": 0,
-        "high": 0,
+        "high": 1,
         "medium": 40,
         "low": 12,
         "info": 0
       },
       "ruleCounts": {
+        "BT-IPC-003": 1,
         "BT-IPC-001": 33,
         "BT-POSTMSG-001": 7,
         "BT-CRYPTO-001": 4,
         "BT-MAP-001": 7,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 7
+      "warningsCount": 7,
+      "ipcBridges": 38,
+      "ipcPaired": 33,
+      "ipcOrphan": 1,
+      "ipcDangling": 4,
+      "ipcFlagged": 1
     },
     {
       "repo": "Eugeny/tabby",
@@ -381,7 +433,7 @@
       "asset": "tabby-1.0.238-linux-x64.deb",
       "asarBytes": 30921827,
       "asarSha256": "bfe035af8a7d2465b773a3c376d2f9716412f45263c27c008019cbe592b17bb4",
-      "wallMs": 172.95,
+      "wallMs": 172.77,
       "jsParsed": 2405,
       "parseErrors": 2,
       "bundlers": [
@@ -414,7 +466,12 @@
         "BT-SC-CREDREAD-001": 2,
         "BT-SC-ENVDUMP-001": 7
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 22,
+      "ipcPaired": 0,
+      "ipcOrphan": 11,
+      "ipcDangling": 11,
+      "ipcFlagged": 0
     },
     {
       "repo": "ferdium/ferdium-app",
@@ -422,7 +479,7 @@
       "asset": "Ferdium-linux-7.2.3-amd64.deb",
       "asarBytes": 180607305,
       "asarSha256": "9d4e1864e014bbde9a7bd6b6274e41a177c163dfc9bb0848e274a14e8419c691",
-      "wallMs": 500.8,
+      "wallMs": 506.31,
       "jsParsed": 4741,
       "parseErrors": 13,
       "bundlers": [],
@@ -436,10 +493,10 @@
       "ipcChannels": 56,
       "cryptoAssets": 7,
       "weakCrypto": 4,
-      "findingsTotal": 212,
+      "findingsTotal": 213,
       "sevCounts": {
         "critical": 0,
-        "high": 6,
+        "high": 7,
         "medium": 30,
         "low": 176,
         "info": 0
@@ -447,13 +504,19 @@
       "ruleCounts": {
         "BT-CRYPTO-001": 4,
         "BT-CVE-001": 3,
+        "BT-IPC-003": 1,
         "BT-SEC-001": 1,
         "BT-IPC-001": 28,
         "BT-MAP-001": 163,
         "BT-SC-ENVDUMP-001": 1,
         "BT-SC-UNICODE-001": 12
       },
-      "warningsCount": 1461
+      "warningsCount": 1461,
+      "ipcBridges": 35,
+      "ipcPaired": 16,
+      "ipcOrphan": 17,
+      "ipcDangling": 2,
+      "ipcFlagged": 1
     },
     {
       "repo": "toeverything/AFFiNE",
@@ -461,7 +524,7 @@
       "asset": "affine-0.27.4-stable-linux-x64.deb",
       "asarBytes": 118820869,
       "asarSha256": "1243309e10275f76f311d4b0aaaa4308cc86fc331f32c24160b2a25c2c7755aa",
-      "wallMs": 616.71,
+      "wallMs": 643.54,
       "jsParsed": 1401,
       "parseErrors": 1,
       "bundlers": [],
@@ -488,7 +551,12 @@
         "BT-POSTMSG-001": 9,
         "BT-SC-ENVDUMP-001": 5
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 1,
+      "ipcPaired": 0,
+      "ipcOrphan": 0,
+      "ipcDangling": 1,
+      "ipcFlagged": 0
     },
     {
       "repo": "usebruno/bruno",
@@ -496,7 +564,7 @@
       "asset": "bruno_4.4.0_amd64_linux.deb",
       "asarBytes": 245692438,
       "asarSha256": "c884a229ea5d65197c5accebc72731d5c78884196f45d97710428c7afccb5b24",
-      "wallMs": 450.23,
+      "wallMs": 478.73,
       "jsParsed": 2800,
       "parseErrors": 0,
       "bundlers": [
@@ -525,7 +593,12 @@
         "BT-POSTMSG-001": 19,
         "BT-MAP-001": 1240
       },
-      "warningsCount": 2283
+      "warningsCount": 2283,
+      "ipcBridges": 0,
+      "ipcPaired": 0,
+      "ipcOrphan": 0,
+      "ipcDangling": 0,
+      "ipcFlagged": 0
     },
     {
       "repo": "CherryHQ/cherry-studio",
@@ -533,7 +606,7 @@
       "asset": "Cherry-Studio-2.2.12-linux-x64.deb",
       "asarBytes": 244239221,
       "asarSha256": "554df2e6a6bed6aee4963137464563ca414eff8aa725dad5f35b416e578cbe50",
-      "wallMs": 543.89,
+      "wallMs": 554.48,
       "jsParsed": 4867,
       "parseErrors": 0,
       "bundlers": [
@@ -566,7 +639,12 @@
         "BT-AI-001": 19,
         "BT-SC-ENVDUMP-001": 12
       },
-      "warningsCount": 607
+      "warningsCount": 607,
+      "ipcBridges": 0,
+      "ipcPaired": 0,
+      "ipcOrphan": 0,
+      "ipcDangling": 0,
+      "ipcFlagged": 0
     },
     {
       "repo": "logseq/logseq",
@@ -574,7 +652,7 @@
       "asset": "Logseq-linux-x86_64-2.0.4.zip",
       "asarBytes": 191012620,
       "asarSha256": "d7f8d69ca94eb2ed386012f3ec55c71fd0d21eb5cbd053d0bd5271db42c304ae",
-      "wallMs": 949.8,
+      "wallMs": 989.05,
       "jsParsed": 2042,
       "parseErrors": 3,
       "bundlers": [
@@ -608,7 +686,12 @@
         "BT-AI-001": 14,
         "BT-SC-ENVDUMP-001": 2
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 9,
+      "ipcPaired": 3,
+      "ipcOrphan": 1,
+      "ipcDangling": 5,
+      "ipcFlagged": 0
     },
     {
       "repo": "laurent22/joplin",
@@ -616,7 +699,7 @@
       "asset": "Joplin-3.7.27.deb",
       "asarBytes": 233887793,
       "asarSha256": "898148a20ec85ccfcdbdd655f3ef776a9c1ddec36638513d998cc5871e6bb432",
-      "wallMs": 1224.43,
+      "wallMs": 1253.59,
       "jsParsed": 3162,
       "parseErrors": 83,
       "bundlers": [
@@ -647,7 +730,12 @@
         "BT-MAP-001": 53,
         "BT-SC-ENVDUMP-001": 6
       },
-      "warningsCount": 80
+      "warningsCount": 80,
+      "ipcBridges": 17,
+      "ipcPaired": 3,
+      "ipcOrphan": 2,
+      "ipcDangling": 12,
+      "ipcFlagged": 0
     },
     {
       "repo": "mifi/lossless-cut",
@@ -655,7 +743,7 @@
       "asset": "LosslessCut-linux-x64.tar.bz2",
       "asarBytes": 83738235,
       "asarSha256": "07e14e993157635e4f4b5a4b9ed5477939bd653a72df6ff83cda089fe66fc14d",
-      "wallMs": 363.13,
+      "wallMs": 370.98,
       "jsParsed": 2065,
       "parseErrors": 2,
       "bundlers": [
@@ -690,7 +778,12 @@
         "BT-MAP-001": 108,
         "BT-SC-ENVDUMP-001": 3
       },
-      "warningsCount": 108
+      "warningsCount": 108,
+      "ipcBridges": 10,
+      "ipcPaired": 5,
+      "ipcOrphan": 3,
+      "ipcDangling": 2,
+      "ipcFlagged": 0
     },
     {
       "repo": "standardnotes/app",
@@ -698,7 +791,7 @@
       "asset": "standard-notes-3.203.0-linux-amd64.deb",
       "asarBytes": 212049366,
       "asarSha256": "f9d203a31852fc606bc5a4ed307bd2a50b3eb39baef820e422c8e1c56db9e048",
-      "wallMs": 687.61,
+      "wallMs": 690.6,
       "jsParsed": 4068,
       "parseErrors": 158,
       "bundlers": [
@@ -730,7 +823,12 @@
         "BT-MAP-001": 770,
         "BT-SC-ENVDUMP-001": 2
       },
-      "warningsCount": 2426
+      "warningsCount": 2426,
+      "ipcBridges": 10,
+      "ipcPaired": 0,
+      "ipcOrphan": 0,
+      "ipcDangling": 10,
+      "ipcFlagged": 0
     },
     {
       "repo": "marktext/marktext",
@@ -738,7 +836,7 @@
       "asset": "marktext-linux-0.24.0.deb",
       "asarBytes": 179767484,
       "asarSha256": "1fa339011d1b908d97d627bc30d02ba40da0299fe2bfaec00ce949d8bafb80ff",
-      "wallMs": 492.46,
+      "wallMs": 503.58,
       "jsParsed": 4734,
       "parseErrors": 6,
       "bundlers": [
@@ -769,7 +867,12 @@
         "BT-POSTMSG-001": 18,
         "BT-SC-ENVDUMP-001": 1
       },
-      "warningsCount": 496
+      "warningsCount": 496,
+      "ipcBridges": 3,
+      "ipcPaired": 1,
+      "ipcOrphan": 1,
+      "ipcDangling": 1,
+      "ipcFlagged": 0
     },
     {
       "repo": "vercel/hyper",
@@ -777,7 +880,7 @@
       "asset": "hyper_3.4.1_amd64.deb",
       "asarBytes": 14187157,
       "asarSha256": "e40805fa7b4115418b68034bd84b681faed76cd86fad6f3e84d965c1989e1a02",
-      "wallMs": 76.23,
+      "wallMs": 72.0,
       "jsParsed": 1885,
       "parseErrors": 0,
       "bundlers": [
@@ -793,10 +896,10 @@
       "ipcChannels": 21,
       "cryptoAssets": 5,
       "weakCrypto": 4,
-      "findingsTotal": 24,
+      "findingsTotal": 26,
       "sevCounts": {
         "critical": 0,
-        "high": 6,
+        "high": 8,
         "medium": 5,
         "low": 13,
         "info": 0
@@ -804,11 +907,17 @@
       "ruleCounts": {
         "BT-CRYPTO-001": 4,
         "BT-CVE-001": 4,
+        "BT-IPC-003": 2,
         "BT-IPC-001": 3,
         "BT-BIN-001": 4,
         "BT-MAP-001": 9
       },
-      "warningsCount": 9
+      "warningsCount": 9,
+      "ipcBridges": 13,
+      "ipcPaired": 3,
+      "ipcOrphan": 0,
+      "ipcDangling": 10,
+      "ipcFlagged": 2
     },
     {
       "repo": "ytmdesktop/ytmdesktop",
@@ -816,7 +925,7 @@
       "asset": "youtube-music-desktop-app_2.1.0_amd64.deb",
       "asarBytes": 6519593,
       "asarSha256": "357b103f5d82f54011165238dd4b42c57ce3b9dfadb935a9074e99f10bed79c9",
-      "wallMs": 41.61,
+      "wallMs": 41.29,
       "jsParsed": 22,
       "parseErrors": 0,
       "bundlers": [],
@@ -844,7 +953,12 @@
         "BT-POSTMSG-001": 2,
         "BT-SC-ENVDUMP-001": 2
       },
-      "warningsCount": 0
+      "warningsCount": 0,
+      "ipcBridges": 38,
+      "ipcPaired": 11,
+      "ipcOrphan": 1,
+      "ipcDangling": 26,
+      "ipcFlagged": 0
     },
     {
       "repo": "upscayl/upscayl",
@@ -852,7 +966,7 @@
       "asset": "upscayl-2.15.0-linux.deb",
       "asarBytes": 167338554,
       "asarSha256": "cacd78fb13abe1352df610056d347118585f9c5fd96520d4431806a2079f4cef",
-      "wallMs": 404.44,
+      "wallMs": 398.66,
       "jsParsed": 3831,
       "parseErrors": 38,
       "bundlers": [
@@ -883,7 +997,12 @@
         "BT-POSTMSG-001": 12,
         "BT-MAP-001": 337
       },
-      "warningsCount": 967
+      "warningsCount": 967,
+      "ipcBridges": 2,
+      "ipcPaired": 2,
+      "ipcOrphan": 0,
+      "ipcDangling": 0,
+      "ipcFlagged": 0
     }
   ]
 }

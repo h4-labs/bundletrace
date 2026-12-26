@@ -1,0 +1,73 @@
+{
+  "cpu": "12th Gen Intel(R) Core(TM) i9-12900",
+  "platform": "Linux-4.4.0-19041-Microsoft-x86_64-with-glibc2.43",
+  "note": "bundletrace parses full JS AST via oxc, pairs cross-file IPC bridges, checks 9 CVEs, taint, Unicode, native headers, CBOM/SBOM/SHA-256, and emits JSON; Python baseline reads ASAR JS entries and runs 2 raw byte regexes only.",
+  "results": [
+    {
+      "artifact": "gitify-app__gitify-v8.4.0.app.asar",
+      "sizeMiB": 7.2,
+      "runs": 3,
+      "bundletraceMedianMs": 61.6,
+      "pythonAsarRegexMedianMs": 20.7,
+      "bundletraceThroughputMiBs": 116.9,
+      "speedupVsPython": 0.34,
+      "pythonRegexUrlHits": 171,
+      "pythonRegexIpcHits": 8
+    },
+    {
+      "artifact": "RocketChat__Rocket.Chat.Electron-4.20.0.app.asar",
+      "sizeMiB": 103.36,
+      "runs": 3,
+      "bundletraceMedianMs": 296.8,
+      "pythonAsarRegexMedianMs": 319.3,
+      "bundletraceThroughputMiBs": 348.2,
+      "speedupVsPython": 1.08,
+      "pythonRegexUrlHits": 4982,
+      "pythonRegexIpcHits": 105
+    },
+    {
+      "artifact": "bitwarden__clients-desktop-v2026.11.2.app.asar",
+      "sizeMiB": 92.42,
+      "runs": 3,
+      "bundletraceMedianMs": 398.5,
+      "pythonAsarRegexMedianMs": 144.2,
+      "bundletraceThroughputMiBs": 231.9,
+      "speedupVsPython": 0.36,
+      "pythonRegexUrlHits": 567,
+      "pythonRegexIpcHits": 135
+    },
+    {
+      "artifact": "triliumnext__Trilium-v0.109.0.app.asar",
+      "sizeMiB": 147.32,
+      "runs": 3,
+      "bundletraceMedianMs": 698.5,
+      "pythonAsarRegexMedianMs": 416.4,
+      "bundletraceThroughputMiBs": 210.9,
+      "speedupVsPython": 0.6,
+      "pythonRegexUrlHits": 14042,
+      "pythonRegexIpcHits": 157
+    },
+    {
+      "artifact": "CherryHQ__cherry-studio-v2.2.12.app.asar",
+      "sizeMiB": 232.92,
+      "runs": 3,
+      "bundletraceMedianMs": 547.5,
+      "pythonAsarRegexMedianMs": 1057.6,
+      "bundletraceThroughputMiBs": 425.4,
+      "speedupVsPython": 1.93,
+      "pythonRegexUrlHits": 10205,
+      "pythonRegexIpcHits": 128
+    },
+    {
+      "artifact": "usebruno__bruno-v4.4.0.app.asar",
+      "sizeMiB": 234.31,
+      "runs": 3,
+      "bundletraceMedianMs": 474.8,
+      "pythonAsarRegexMedianMs": 652.3,
+      "bundletraceThroughputMiBs": 493.5,
+      "speedupVsPython": 1.37,
+      "pythonRegexUrlHits": 6899,
+      "pythonRegexIpcHits": 550
+    }
+  ]
+}

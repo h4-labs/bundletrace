@@ -8,13 +8,13 @@ Combines binary-layer Fuse v1 configuration from `asar-census` (`electron_scorec
 | `gitify-app/gitify` | `45.8.1` | `DISABLED` | `ENABLED` | `ENABLED` | `5` | `0` | `0` | `58` | `0 / 0` |
 | `SpacingBat3/WebCord` | `45.8.2` | `DISABLED` | `DISABLED` | `ENABLED` | `20` | `43` | `0` | `3` | `0 / 1` |
 | `sindresorhus/caprine` | `29.0.1` | `ENABLED` | `DISABLED` | `DISABLED` | `4` | `18` | `0` | `213` | `0 / 4` |
-| `triliumnext/Trilium` | `45.4.1` | `DISABLED` | `ENABLED` | `ENABLED` | `147` | `63` | `8` | `0` | `0 / 6` |
+| `triliumnext/Trilium` | `45.4.1` | `DISABLED` | `ENABLED` | `ENABLED` | `147` | `63` | `8` | `0` | `0 / 9` |
 | `mattermost/desktop` | `45.2.1` | `DISABLED` | `DISABLED` | `ENABLED` | `113` | `10` | `0` | `0` | `0 / 1` |
 | `jgraph/drawio-desktop` | `45.8.2` | `DISABLED` | `DISABLED` | `ENABLED` | `29` | `58` | `0` | `0` | `0 / 1` |
 | `RocketChat/Rocket.Chat.Electron` | `43.9.2` | `DISABLED` | `ENABLED` | `ENABLED` | `71` | `22` | `0` | `519` | `6 / 12` |
-| `bitwarden/clients` | `45.4.1` | `DISABLED` | `ENABLED` | `ENABLED` | `91` | `48` | `4` | `7` | `0 / 0` |
+| `bitwarden/clients` | `45.4.1` | `DISABLED` | `ENABLED` | `ENABLED` | `91` | `48` | `4` | `7` | `0 / 1` |
 | `Eugeny/tabby` | `43.7.0` | `DISABLED` | `DISABLED` | `DISABLED` | `26` | `19` | `0` | `0` | `0 / 3` |
-| `ferdium/ferdium-app` | `43.3.0` | `ENABLED` | `ENABLED` | `ENABLED` | `56` | `26` | `0` | `163` | `0 / 6` |
+| `ferdium/ferdium-app` | `43.3.0` | `ENABLED` | `ENABLED` | `ENABLED` | `56` | `26` | `0` | `163` | `0 / 7` |
 | `toeverything/AFFiNE` | `39.8.10` | `DISABLED` | `ENABLED` | `ENABLED` | `17` | `32` | `1` | `0` | `0 / 1` |
 | `usebruno/bruno` | `43.8.4` | `ENABLED` | `DISABLED` | `DISABLED` | `0` | `26` | `1` | `1240` | `0 / 0` |
 | `CherryHQ/cherry-studio` | `45.8.2` | `ENABLED` | `DISABLED` | `DISABLED` | `4` | `94` | `0` | `0` | `0 / 0` |
@@ -23,7 +23,7 @@ Combines binary-layer Fuse v1 configuration from `asar-census` (`electron_scorec
 | `mifi/lossless-cut` | `42.11.15` | `DISABLED` | `ENABLED` | `ENABLED` | `15` | `24` | `9` | `108` | `1 / 3` |
 | `standardnotes/app` | `35.2.0` | `ENABLED` | `DISABLED` | `DISABLED` | `24` | `36` | `0` | `770` | `0 / 5` |
 | `marktext/marktext` | `45.0.0` | `ENABLED` | `DISABLED` | `DISABLED` | `8` | `52` | `0` | `0` | `0 / 0` |
-| `vercel/hyper` | `20.3.6` | `ENABLED` | `DISABLED` | `DISABLED` | `21` | `3` | `4` | `9` | `0 / 6` |
+| `vercel/hyper` | `20.3.6` | `ENABLED` | `DISABLED` | `DISABLED` | `21` | `3` | `4` | `9` | `0 / 8` |
 | `ytmdesktop/ytmdesktop` | `45.0.0` | `DISABLED` | `ENABLED` | `ENABLED` | `83` | `0` | `0` | `0` | `0 / 1` |
 | `upscayl/upscayl` | `27.3.10` | `ENABLED` | `DISABLED` | `DISABLED` | `5` | `23` | `0` | `337` | `0 / 1` |
 

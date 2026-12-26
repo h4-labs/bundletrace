@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T00:59:13Z",
+  "generatedAt": "2026-12-26T04:38:33Z",
   "appsMatched": 22,
   "totalApps": 22,
   "rows": [
@@ -104,9 +104,10 @@
       "nativeOrWasmBins": 8,
       "sourcemaps": 0,
       "btCritical": 0,
-      "btHigh": 6,
+      "btHigh": 9,
       "btRules": {
         "BT-CRYPTO-001": 9,
+        "BT-IPC-003": 3,
         "BT-SC-UNICODE-001": 4,
         "BT-TAINT-SHELL-001": 1,
         "BT-IPC-001": 59,
@@ -193,8 +194,9 @@
       "nativeOrWasmBins": 4,
       "sourcemaps": 7,
       "btCritical": 0,
-      "btHigh": 0,
+      "btHigh": 1,
       "btRules": {
+        "BT-IPC-003": 1,
         "BT-IPC-001": 33,
         "BT-POSTMSG-001": 7,
         "BT-CRYPTO-001": 4,
@@ -238,10 +240,11 @@
       "nativeOrWasmBins": 0,
       "sourcemaps": 163,
       "btCritical": 0,
-      "btHigh": 6,
+      "btHigh": 7,
       "btRules": {
         "BT-CRYPTO-001": 4,
         "BT-CVE-001": 3,
+        "BT-IPC-003": 1,
         "BT-SEC-001": 1,
         "BT-IPC-001": 28,
         "BT-MAP-001": 163,
@@ -439,10 +442,11 @@
       "nativeOrWasmBins": 4,
       "sourcemaps": 9,
       "btCritical": 0,
-      "btHigh": 6,
+      "btHigh": 8,
       "btRules": {
         "BT-CRYPTO-001": 4,
         "BT-CVE-001": 4,
+        "BT-IPC-003": 2,
         "BT-IPC-001": 3,
         "BT-BIN-001": 4,
         "BT-MAP-001": 9

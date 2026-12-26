@@ -1,0 +1,278 @@
+{
+  "generatedAt": "2026-12-26T04:36:18Z",
+  "apps": [
+    {
+      "repo": "electron/fiddle",
+      "tag": "v0.39.0",
+      "bridges": 9,
+      "paired": 9,
+      "orphan": 0,
+      "dangling": 0,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "gitify-app/gitify",
+      "tag": "v8.4.0",
+      "bridges": 1,
+      "paired": 0,
+      "orphan": 0,
+      "dangling": 1,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "SpacingBat3/WebCord",
+      "tag": "v5.0.3",
+      "bridges": 11,
+      "paired": 3,
+      "orphan": 0,
+      "dangling": 8,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "sindresorhus/caprine",
+      "tag": "v2.61.0",
+      "bridges": 3,
+      "paired": 1,
+      "orphan": 0,
+      "dangling": 2,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "triliumnext/Trilium",
+      "tag": "v0.109.0",
+      "bridges": 78,
+      "paired": 64,
+      "orphan": 2,
+      "dangling": 12,
+      "taintConfirmed": 1,
+      "btIpc003": [
+        {
+          "severity": "high",
+          "confidence": "heuristic",
+          "file": "main.mjs",
+          "line": 30,
+          "snippet": "ipc:open-external (paired) -> [shell.openExternal]"
+        },
+        {
+          "severity": "high",
+          "confidence": "high",
+          "file": "main.mjs",
+          "line": 30,
+          "snippet": "ipc:open-path (paired) -> [shell.openPath, taint:BT-TAINT-SHELL-001]"
+        },
+        {
+          "severity": "high",
+          "confidence": "heuristic",
+          "file": "main.mjs",
+          "line": 83,
+          "snippet": "ipc:save-pdf (paired) -> [.writeFile(, shell.openPath]"
+        }
+      ]
+    },
+    {
+      "repo": "mattermost/desktop",
+      "tag": "v6.4.3",
+      "bridges": 107,
+      "paired": 0,
+      "orphan": 0,
+      "dangling": 107,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "jgraph/drawio-desktop",
+      "tag": "v33.0.9",
+      "bridges": 22,
+      "paired": 2,
+      "orphan": 19,
+      "dangling": 1,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "RocketChat/Rocket.Chat.Electron",
+      "tag": "4.20.0",
+      "bridges": 35,
+      "paired": 7,
+      "orphan": 1,
+      "dangling": 27,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "bitwarden/clients",
+      "tag": "desktop-v2026.11.2",
+      "bridges": 38,
+      "paired": 33,
+      "orphan": 1,
+      "dangling": 4,
+      "taintConfirmed": 0,
+      "btIpc003": [
+        {
+          "severity": "high",
+          "confidence": "heuristic",
+          "file": "main.js",
+          "line": 133784,
+          "snippet": "ipc:launchUri (paired) -> [shell.openExternal]"
+        }
+      ]
+    },
+    {
+      "repo": "Eugeny/tabby",
+      "tag": "v1.0.238",
+      "bridges": 22,
+      "paired": 0,
+      "orphan": 11,
+      "dangling": 11,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "ferdium/ferdium-app",
+      "tag": "v7.2.3",
+      "bridges": 35,
+      "paired": 16,
+      "orphan": 17,
+      "dangling": 2,
+      "taintConfirmed": 0,
+      "btIpc003": [
+        {
+          "severity": "high",
+          "confidence": "heuristic",
+          "file": "index.js",
+          "line": 1,
+          "snippet": "ipc:open-browser-window (paired) -> [.loadURL(]"
+        }
+      ]
+    },
+    {
+      "repo": "toeverything/AFFiNE",
+      "tag": "v0.27.4",
+      "bridges": 1,
+      "paired": 0,
+      "orphan": 0,
+      "dangling": 1,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "usebruno/bruno",
+      "tag": "v4.4.0",
+      "bridges": 0,
+      "paired": 0,
+      "orphan": 0,
+      "dangling": 0,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "CherryHQ/cherry-studio",
+      "tag": "v2.2.12",
+      "bridges": 0,
+      "paired": 0,
+      "orphan": 0,
+      "dangling": 0,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "logseq/logseq",
+      "tag": "2.0.4",
+      "bridges": 9,
+      "paired": 3,
+      "orphan": 1,
+      "dangling": 5,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "laurent22/joplin",
+      "tag": "v3.7.27",
+      "bridges": 17,
+      "paired": 3,
+      "orphan": 2,
+      "dangling": 12,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "mifi/lossless-cut",
+      "tag": "v3.70.2",
+      "bridges": 10,
+      "paired": 5,
+      "orphan": 3,
+      "dangling": 2,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "standardnotes/app",
+      "tag": "@standardnotes/desktop@3.203.0",
+      "bridges": 10,
+      "paired": 0,
+      "orphan": 0,
+      "dangling": 10,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "marktext/marktext",
+      "tag": "v0.24.0",
+      "bridges": 3,
+      "paired": 1,
+      "orphan": 1,
+      "dangling": 1,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "vercel/hyper",
+      "tag": "v3.4.1",
+      "bridges": 13,
+      "paired": 3,
+      "orphan": 0,
+      "dangling": 10,
+      "taintConfirmed": 0,
+      "btIpc003": [
+        {
+          "severity": "high",
+          "confidence": "heuristic",
+          "file": "plugins.js",
+          "line": 454,
+          "snippet": "ipc:child_process.exec (paired) -> [child_process]"
+        },
+        {
+          "severity": "high",
+          "confidence": "heuristic",
+          "file": "plugins.js",
+          "line": 458,
+          "snippet": "ipc:child_process.execFile (paired) -> [child_process]"
+        }
+      ]
+    },
+    {
+      "repo": "ytmdesktop/ytmdesktop",
+      "tag": "v2.1.0",
+      "bridges": 38,
+      "paired": 11,
+      "orphan": 1,
+      "dangling": 26,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    },
+    {
+      "repo": "upscayl/upscayl",
+      "tag": "v2.15.0",
+      "bridges": 2,
+      "paired": 2,
+      "orphan": 0,
+      "dangling": 0,
+      "taintConfirmed": 0,
+      "btIpc003": []
+    }
+  ]
+}

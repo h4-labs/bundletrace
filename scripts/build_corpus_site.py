@@ -18,23 +18,29 @@ def main() -> int:
     ap.add_argument("--electron-json", default="")
     ap.add_argument("--browser-ext-json", default="")
     ap.add_argument("--matrix-json", default="")
+    ap.add_argument("--ipc-json", default="")
+    ap.add_argument("--bench-electron-json", default="")
     ap.add_argument("--site-dir", default="docs/site")
     args = ap.parse_args()
 
     data = json.load(open(args.corpus_json, "r", encoding="utf-8"))
     diff_data = json.load(open(args.diff_json, "r", encoding="utf-8")) if args.diff_json and os.path.exists(args.diff_json) else None
     bench_data = json.load(open(args.bench_json, "r", encoding="utf-8")) if args.bench_json and os.path.exists(args.bench_json) else None
+    bench_el_data = json.load(open(args.bench_electron_json, "r", encoding="utf-8")) if args.bench_electron_json and os.path.exists(args.bench_electron_json) else None
     electron_data = json.load(open(args.electron_json, "r", encoding="utf-8")) if args.electron_json and os.path.exists(args.electron_json) else None
     browser_data = json.load(open(args.browser_ext_json, "r", encoding="utf-8")) if args.browser_ext_json and os.path.exists(args.browser_ext_json) else None
     matrix_data = json.load(open(args.matrix_json, "r", encoding="utf-8")) if args.matrix_json and os.path.exists(args.matrix_json) else None
+    ipc_data = json.load(open(args.ipc_json, "r", encoding="utf-8")) if args.ipc_json and os.path.exists(args.ipc_json) else None
     embedded = (
         json.dumps({
             "corpus": data,
             "diff": diff_data,
             "bench": bench_data,
+            "benchElectron": bench_el_data,
             "electron": electron_data,
             "browserExt": browser_data,
             "matrix": matrix_data,
+            "ipc": ipc_data,
         })
         .replace("</", "<\\/")
         .replace("<!--", "<\\!--")
@@ -102,6 +108,7 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
 <div class="tabs">
   <button class="chip active" data-tab="corpus">VSIX + Web (83)</button>
   <button class="chip" data-tab="electron" id="tab-electron-btn">Electron ASAR</button>
+  <button class="chip" data-tab="ipc" id="tab-ipc-btn">IPC Bridges</button>
   <button class="chip" data-tab="matrix" id="tab-matrix-btn">2-Layer Matrix</button>
   <button class="chip" data-tab="browser" id="tab-browser-btn">Browser Ext</button>
   <button class="chip" data-tab="diff" id="tab-diff-btn">Cross-Version Drift</button>
@@ -135,6 +142,12 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
     <table id="electron-tbl"></table>
   </div>
 </div>
+<div id="view-ipc" class="hidden">
+  <div class="card">
+    <h2 id="ipc-title">Cross-File Electron IPC Bridge Pairing (BT-IPC-003)</h2>
+    <table id="ipc-tbl"></table>
+  </div>
+</div>
 <div id="view-matrix" class="hidden">
   <div class="card">
     <h2 id="matrix-title">Two-Layer Electron Matrix (asar-census x bundletrace)</h2>
@@ -158,6 +171,10 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
     <h2 id="bench-title">Reproducible Throughput Benchmark (5 Runs Median)</h2>
     <table id="bench-tbl"></table>
   </div>
+  <div class="card" id="bench-el-card" style="margin-top:14px">
+    <h2 id="bench-el-title">Electron app.asar Benchmark (3 Runs Median)</h2>
+    <table id="bench-el-tbl"></table>
+  </div>
 </div>
 <p class="note">
   <strong>Methodology &amp; Ethics:</strong> Strictly offline static analysis executed with <code>bundletrace --release</code> (<code>oxc-0.164.0</code>, zero LLM, zero network calls during scanning).
@@ -170,9 +187,11 @@ const ROOT = __DATA__;
 const D = ROOT.corpus || {};
 const DF = ROOT.diff;
 const BM = ROOT.bench;
+const BME = ROOT.benchElectron;
 const EL = ROOT.electron;
 const BX = ROOT.browserExt;
 const MX = ROOT.matrix;
+const IPC = ROOT.ipc;
 let eco = "all";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function fmt(n){return Number(n||0).toLocaleString("en-US");}
@@ -207,7 +226,7 @@ function init(){
   const totalJs = (t.jsFilesParsed||0) + ((EL&&EL.totals&&EL.totals.jsParsed)||0) + ((BX&&BX.totals&&BX.totals.jsParsed)||0);
   const totalMs = (t.wallMsSum||0) + ((EL&&EL.totals&&EL.totals.wallMsSum)||0) + ((BX&&BX.totals&&BX.totals.wallMsSum)||0);
   document.getElementById("subtitle").textContent =
-    `${totalArtifacts} artifacts across 4 ecosystems (${D.vsixCount} .vsix + ${D.webBundleCount} web .js + ${(EL&&EL.appsScanned)||0} Electron .asar + ${(BX&&BX.extensionsScanned)||0} browser ext) · ${totalMiB.toFixed(1)} MiB · ${fmt(totalJs)} JS files in ${(totalMs/1000).toFixed(2)}s · bundletrace v0.6.0 (${D.engine})`;
+    `${totalArtifacts} artifacts across 4 ecosystems (${D.vsixCount} .vsix + ${D.webBundleCount} web .js + ${(EL&&EL.appsScanned)||0} Electron .asar + ${(BX&&BX.extensionsScanned)||0} browser ext) · ${totalMiB.toFixed(1)} MiB · ${fmt(totalJs)} JS files in ${(totalMs/1000).toFixed(2)}s · bundletrace v0.7.0 (${D.engine})`;
   document.getElementById("kpis").innerHTML = [
     ["Artifacts Scanned", fmt(D.artifactsScanned), "var(--accent)"],
     ["JS Files Parsed", fmt(t.jsFilesParsed), "var(--fg)"],
@@ -242,6 +261,23 @@ function init(){
       "</tbody>";
   } else {
     document.getElementById("tab-electron-btn").classList.add("hidden");
+  }
+
+  if (IPC && (IPC.apps||[]).length) {
+    const tB = IPC.apps.reduce((s,a)=>s+a.bridges,0);
+    const tP = IPC.apps.reduce((s,a)=>s+a.paired,0);
+    const tO = IPC.apps.reduce((s,a)=>s+a.orphan,0);
+    const tD = IPC.apps.reduce((s,a)=>s+a.dangling,0);
+    const tF = IPC.apps.reduce((s,a)=>s+(a.btIpc003||[]).length,0);
+    document.getElementById("ipc-title").textContent =
+      `Cross-File Electron IPC Bridges (${tB} bridges · ${tP} paired · ${tO} orphan · ${tD} dangling · ${tF} BT-IPC-003)`;
+    document.getElementById("ipc-tbl").innerHTML =
+      "<colgroup><col style='width:25%'><col style='width:18%'><col style='width:8%'><col style='width:8%'><col style='width:8%'><col style='width:9%'><col style='width:8%'><col style='width:16%'></colgroup>" +
+      "<thead><tr><th>Repository</th><th>Tag</th><th class='num'>Bridges</th><th class='num'>Paired</th><th class='num'>Orphan</th><th class='num'>Dangling</th><th class='num'>Taint</th><th>BT-IPC-003</th></tr></thead><tbody>" +
+      IPC.apps.map(a => `<tr><td><code>${esc(a.repo)}</code></td><td><code>${esc(a.tag)}</code></td><td class='num'>${a.bridges}</td><td class='num'>${a.paired}</td><td class='num'>${a.orphan}</td><td class='num'>${a.dangling}</td><td class='num'>${a.taintConfirmed}</td><td>${(a.btIpc003||[]).length ? esc(a.btIpc003.map(x=>x.snippet.split(" ")[0].replace("ipc:","")).join(", ")) : "-"}</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("tab-ipc-btn").classList.add("hidden");
   }
 
   if (MX && (MX.rows||[]).length) {
@@ -292,6 +328,17 @@ function init(){
     document.getElementById("tab-bench-btn").classList.add("hidden");
   }
 
+  if (BME && (BME.results||[]).length) {
+    document.getElementById("bench-el-title").textContent = `Electron app.asar Benchmark (${BME.results[0].runs} Runs Median · ${BME.cpu||""})`;
+    document.getElementById("bench-el-tbl").innerHTML =
+      "<colgroup><col style='width:36%'><col style='width:11%'><col style='width:15%'><col style='width:12%'><col style='width:16%'><col style='width:10%'></colgroup>" +
+      "<thead><tr><th>ASAR Archive</th><th class='num'>Size (MiB)</th><th class='num'>bundletrace (ms)</th><th class='num'>MiB/s</th><th class='num'>Python ASAR+regex (ms)</th><th class='num'>Speedup</th></tr></thead><tbody>" +
+      BME.results.map(r => `<tr><td><code>${esc(r.artifact)}</code></td><td class='num'>${r.sizeMiB}</td><td class='num'>${r.bundletraceMedianMs}</td><td class='num'>${r.bundletraceThroughputMiBs}</td><td class='num'>${r.pythonAsarRegexMedianMs}</td><td class='num'>${r.speedupVsPython}x</td></tr>`).join("") +
+      "</tbody>";
+  } else {
+    document.getElementById("bench-el-card").classList.add("hidden");
+  }
+
   document.getElementById("search").addEventListener("input", renderTable);
   document.querySelectorAll("[data-eco]").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("[data-eco]").forEach(x => x.classList.remove("active"));
@@ -300,7 +347,7 @@ function init(){
   document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => {
     document.querySelectorAll("[data-tab]").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["corpus","electron","matrix","browser","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
+    ["corpus","electron","ipc","matrix","browser","diff","bench"].forEach(t => document.getElementById("view-"+t).classList.toggle("hidden", t !== b.dataset.tab));
   }));
 }
 init();
@@ -313,7 +360,7 @@ init();
     out_html = os.path.join(args.site_dir, "index.html")
     with open(out_html, "w", encoding="utf-8") as fh:
         fh.write(html)
-    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json, args.electron_json, args.browser_ext_json, args.matrix_json):
+    for src in (args.corpus_json, args.corpus_csv, args.diff_json, args.bench_json, args.bench_electron_json, args.electron_json, args.browser_ext_json, args.matrix_json, args.ipc_json):
         if src and os.path.exists(src):
             shutil.copy2(src, os.path.join(args.site_dir, os.path.basename(src)))
     print(f"wrote {out_html}")
