@@ -1,5 +1,7 @@
-use bt_core::{ComponentRecord, Confidence, ExtensionMetadata};
+use bt_core::redact::{scrub_text, sha256_hex, truncate_safe};
+use bt_core::{ComponentRecord, Confidence, ExtensionMetadata, Finding, Severity};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, Default)]
 pub struct ElectronConfigAudit {
@@ -9,14 +11,196 @@ pub struct ElectronConfigAudit {
 }
 
 #[derive(Debug, Default)]
+pub struct LockfileAuditOutput {
+    pub components: Vec<ComponentRecord>,
+    pub findings: Vec<Finding>,
+}
+
+#[derive(Debug, Default)]
 pub struct ManifestParseOutput {
     pub components: Vec<ComponentRecord>,
+    pub findings: Vec<Finding>,
     pub extension: Option<ExtensionMetadata>,
     pub lifecycle_scripts: Vec<(String, String)>,
     pub electron_dep_version: Option<String>,
     pub electron_config: Option<ElectronConfigAudit>,
     pub is_vscode_ext: bool,
     pub is_browser_ext: bool,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn make_supply_finding(
+    rule_id: &str,
+    title: &str,
+    severity: Severity,
+    confidence: Confidence,
+    cwe: &str,
+    file: &str,
+    snippet: String,
+    message: String,
+    remediation: &str,
+) -> Finding {
+    let safe_snip = truncate_safe(&scrub_text(&snippet), 160);
+    let fp = sha256_hex(format!("{rule_id}|{file}|{safe_snip}").as_bytes());
+    Finding {
+        id: format!("{rule_id}-{}", &fp[..10]),
+        rule_id: rule_id.to_string(),
+        title: title.to_string(),
+        severity,
+        confidence,
+        category: "supply-chain".to_string(),
+        cwe: Some(cwe.to_string()),
+        owasp_api: None,
+        file: file.to_string(),
+        line: 1,
+        col: 1,
+        snippet: safe_snip,
+        message,
+        remediation: remediation.to_string(),
+        taint_chain: None,
+        fingerprint: fp,
+    }
+}
+
+fn is_standard_npm_registry_host(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    lower.starts_with("https://registry.npmjs.org/")
+        || lower.starts_with("https://registry.yarnpkg.com/")
+        || lower.starts_with("https://npm.pkg.github.com/")
+}
+
+fn audit_resolved_spec(
+    file_label: &str,
+    pkg_name: &str,
+    resolved: &str,
+    out: &mut Vec<Finding>,
+    seen_specs: &mut BTreeSet<String>,
+) {
+    let r = resolved.trim();
+    if r.is_empty() {
+        return;
+    }
+    let lower = r.to_ascii_lowercase();
+    if lower.starts_with("http://") {
+        let key = format!("http|{pkg_name}");
+        if seen_specs.insert(key) {
+            out.push(make_supply_finding(
+                "BT-LOCK-002",
+                "Lockfile resolves package over plaintext HTTP",
+                Severity::High,
+                Confidence::High,
+                "CWE-319",
+                file_label,
+                format!("{pkg_name} -> {r}"),
+                format!("Dependency '{pkg_name}' uses an unencrypted HTTP download URL."),
+                "Pin resolution URLs to HTTPS registry tarballs with SHA-512 integrity hashes.",
+            ));
+        }
+    } else if lower.starts_with("git+http://") || lower.starts_with("git://") {
+        let key = format!("githttp|{pkg_name}");
+        if seen_specs.insert(key) {
+            out.push(make_supply_finding(
+                "BT-LOCK-002",
+                "Lockfile resolves package via unencrypted Git transport",
+                Severity::High,
+                Confidence::High,
+                "CWE-319",
+                file_label,
+                format!("{pkg_name} -> {r}"),
+                format!("Dependency '{pkg_name}' resolves over plaintext Git transport."),
+                "Replace with a pinned HTTPS registry release or commit-SHA git+https URL.",
+            ));
+        }
+    } else if (lower.starts_with("git+https://")
+        || lower.starts_with("git+ssh://")
+        || lower.starts_with("github:"))
+        && !r
+            .rsplit('#')
+            .next()
+            .is_some_and(|frag| frag.len() == 40 && frag.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        let key = format!("gitunpin|{pkg_name}");
+        if seen_specs.insert(key) {
+            out.push(make_supply_finding(
+                "BT-LOCK-002",
+                "Git dependency is not pinned to a 40-char commit SHA",
+                Severity::Medium,
+                Confidence::High,
+                "CWE-829",
+                file_label,
+                format!("{pkg_name} -> {r}"),
+                format!("Dependency '{pkg_name}' references a mutable Git branch or tag."),
+                "Pin the Git reference to a full 40-character immutable commit SHA.",
+            ));
+        }
+    } else if lower.starts_with("https://")
+        && !is_standard_npm_registry_host(&lower)
+        && (lower.ends_with(".tgz") || lower.ends_with(".tar.gz"))
+    {
+        let key = format!("exttgz|{pkg_name}");
+        if seen_specs.insert(key) {
+            out.push(make_supply_finding(
+                "BT-LOCK-002",
+                "Package resolved from non-standard external tarball URL",
+                Severity::Low,
+                Confidence::Heuristic,
+                "CWE-829",
+                file_label,
+                format!("{pkg_name} -> {r}"),
+                format!("Dependency '{pkg_name}' downloads a tarball outside standard npm/yarn/GitHub registries."),
+                "Confirm the registry origin is expected and verify provenance/integrity checksums.",
+            ));
+        }
+    }
+}
+
+fn audit_integrity_hash(
+    file_label: &str,
+    pkg_name: &str,
+    resolved: Option<&str>,
+    integrity: Option<&str>,
+    out: &mut Vec<Finding>,
+    count_missing: &mut usize,
+) {
+    // Skip local workspace/file/link entries that legitimately lack remote integrity hashes.
+    if let Some(r) = resolved {
+        let rl = r.to_ascii_lowercase();
+        if rl.starts_with("file:") || rl.starts_with("link:") || rl.starts_with("workspace:") {
+            return;
+        }
+    }
+    match integrity.map(str::trim).filter(|s| !s.is_empty()) {
+        None => {
+            if *count_missing < 10 {
+                *count_missing += 1;
+                out.push(make_supply_finding(
+                    "BT-LOCK-001",
+                    "Lockfile entry omits package integrity hash",
+                    Severity::Medium,
+                    Confidence::High,
+                    "CWE-354",
+                    file_label,
+                    format!("{pkg_name}: integrity missing"),
+                    format!("Resolved dependency '{pkg_name}' has no SHA-512 integrity digest in the lockfile."),
+                    "Regenerate the lockfile with modern npm/pnpm/yarn so every remote package records sha512 integrity.",
+                ));
+            }
+        }
+        Some(h) if h.starts_with("sha1-") => {
+            out.push(make_supply_finding(
+                "BT-LOCK-001",
+                "Lockfile entry uses weak SHA-1 integrity hash",
+                Severity::Medium,
+                Confidence::High,
+                "CWE-328",
+                file_label,
+                format!("{pkg_name}: sha1-..."),
+                format!("Dependency '{pkg_name}' relies on deprecated SHA-1 integrity instead of SHA-512."),
+                "Refresh the lockfile to upgrade package digests to sha512.",
+            ));
+        }
+        _ => {}
+    }
 }
 
 fn extract_electron_fuses_map(val: &Value) -> std::collections::BTreeMap<String, bool> {
@@ -99,13 +283,44 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
             license: pkg_lic,
             file: file_label.to_string(),
             sha256: None,
+            integrity: None,
+            resolved: None,
+            has_install_script: false,
             confidence: Confidence::High,
         });
     }
 
+    let mut seen_specs = BTreeSet::new();
     for section in ["dependencies", "optionalDependencies"] {
         if let Some(deps) = obj.get(section).and_then(Value::as_object) {
             for (k, v) in deps.iter().take(1_000) {
+                let raw_spec = v.as_str().unwrap_or("");
+                let spec_trimmed = raw_spec.trim();
+                if matches!(spec_trimmed, "*" | "latest" | "next" | "") && !raw_spec.is_empty() {
+                    out.findings.push(make_supply_finding(
+                        "BT-LOCK-002",
+                        "Manifest uses mutable floating dependency specifier",
+                        Severity::Medium,
+                        Confidence::High,
+                        "CWE-829",
+                        file_label,
+                        format!("{k}: \"{spec_trimmed}\""),
+                        format!("Dependency '{k}' floats on '{spec_trimmed}' instead of a pinned semver range."),
+                        "Pin dependencies to exact versions or bounded ranges committed with a lockfile.",
+                    ));
+                } else if spec_trimmed.starts_with("http://")
+                    || spec_trimmed.starts_with("https://")
+                    || spec_trimmed.starts_with("git+")
+                    || spec_trimmed.starts_with("git://")
+                {
+                    audit_resolved_spec(
+                        file_label,
+                        k,
+                        spec_trimmed,
+                        &mut out.findings,
+                        &mut seen_specs,
+                    );
+                }
                 let ver = v.as_str().map(clean_version).filter(|s| {
                     !s.is_empty()
                         && !s.starts_with("http")
@@ -127,6 +342,9 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
                     license: None,
                     file: file_label.to_string(),
                     sha256: None,
+                    integrity: None,
+                    resolved: None,
+                    has_install_script: false,
                     confidence: Confidence::High,
                 });
             }
@@ -216,7 +434,16 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
     }
 
     if let Some(scripts) = obj.get("scripts").and_then(Value::as_object) {
-        for hook in ["preinstall", "install", "postinstall", "prepare"] {
+        for hook in [
+            "preinstall",
+            "install",
+            "postinstall",
+            "prepare",
+            "preuninstall",
+            "postuninstall",
+            "prepack",
+            "prepublishOnly",
+        ] {
             if let Some(cmd) = scripts.get(hook).and_then(Value::as_str) {
                 if !cmd.trim().is_empty() {
                     out.lifecycle_scripts
@@ -265,10 +492,18 @@ pub fn parse_package_json(bytes: &[u8], file_label: &str) -> Option<ManifestPars
 }
 
 pub fn parse_package_lock_json(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
+    audit_package_lock_json(bytes, file_label).components
+}
+
+pub fn audit_package_lock_json(bytes: &[u8], file_label: &str) -> LockfileAuditOutput {
     let Ok(val) = serde_json::from_slice::<Value>(bytes) else {
-        return Vec::new();
+        return LockfileAuditOutput::default();
     };
-    let mut out = Vec::new();
+    let mut out = LockfileAuditOutput::default();
+    let mut seen_specs = BTreeSet::new();
+    let mut registries: BTreeSet<String> = BTreeSet::new();
+    let mut missing_integrity = 0usize;
+
     if let Some(packages) = val.get("packages").and_then(Value::as_object) {
         for (path_key, meta) in packages.iter().take(5_000) {
             let Some(name_part) = path_key.rsplit("node_modules/").next() else {
@@ -285,7 +520,59 @@ pub fn parse_package_lock_json(bytes: &[u8], file_label: &str) -> Vec<ComponentR
                 .get("license")
                 .and_then(Value::as_str)
                 .map(str::to_string);
-            out.push(ComponentRecord {
+            let integrity = meta
+                .get("integrity")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let resolved = meta
+                .get("resolved")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let has_install_script = meta
+                .get("hasInstallScript")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+
+            if let Some(ref res_url) = resolved {
+                audit_resolved_spec(
+                    file_label,
+                    name_part,
+                    res_url,
+                    &mut out.findings,
+                    &mut seen_specs,
+                );
+                if let Some(host) = res_url
+                    .split("://")
+                    .nth(1)
+                    .and_then(|s| s.split('/').next())
+                {
+                    registries.insert(host.to_ascii_lowercase());
+                }
+            }
+            if resolved.is_some() || meta.get("link").and_then(Value::as_bool) != Some(true) {
+                audit_integrity_hash(
+                    file_label,
+                    name_part,
+                    resolved.as_deref(),
+                    integrity.as_deref(),
+                    &mut out.findings,
+                    &mut missing_integrity,
+                );
+            }
+            if has_install_script {
+                out.findings.push(make_supply_finding(
+                    "BT-SC-SCRIPT-001",
+                    "Locked dependency declares an install lifecycle script",
+                    Severity::Info,
+                    Confidence::High,
+                    "CWE-506",
+                    file_label,
+                    format!("{name_part}@{} (hasInstallScript=true)", ver.as_deref().unwrap_or("?")),
+                    format!("Package '{name_part}' executes code during npm install; verify it is expected or enable ignore-scripts."),
+                    "Audit install scripts and configure ignore-scripts=true with explicit allowlists where possible.",
+                ));
+            }
+            out.components.push(ComponentRecord {
                 purl: Some(npm_purl(name_part, ver.as_deref())),
                 name: name_part.to_string(),
                 version: ver,
@@ -293,9 +580,27 @@ pub fn parse_package_lock_json(bytes: &[u8], file_label: &str) -> Vec<ComponentR
                 license: lic,
                 file: file_label.to_string(),
                 sha256: None,
+                integrity,
+                resolved,
+                has_install_script,
                 confidence: Confidence::High,
             });
         }
+    }
+
+    if registries.len() > 1 {
+        let list: Vec<String> = registries.into_iter().take(6).collect();
+        out.findings.push(make_supply_finding(
+            "BT-LOCK-003",
+            "Lockfile mixes multiple package registries (registry drift / confusion risk)",
+            Severity::Medium,
+            Confidence::Heuristic,
+            "CWE-427",
+            file_label,
+            format!("registries={}", list.join(",")),
+            format!("Lockfile resolves npm packages from {} distinct hosts; mixed registries raise dependency-confusion risk.", list.len()),
+            "Pin scoped namespaces explicitly in .npmrc and keep private and public packages on separate scoped registries.",
+        ));
     }
     out
 }
@@ -362,6 +667,7 @@ pub fn parse_browser_manifest(bytes: &[u8], _file_label: &str) -> Option<Manifes
 
     Some(ManifestParseOutput {
         components: Vec::new(),
+        findings: Vec::new(),
         lifecycle_scripts: Vec::new(),
         electron_dep_version: None,
         electron_config: None,
@@ -393,10 +699,18 @@ pub fn parse_browser_manifest(bytes: &[u8], _file_label: &str) -> Option<Manifes
 
 /// Parse pnpm-lock.yaml v6/v9 `packages:` entries into ComponentRecords without full YAML AST overhead.
 pub fn parse_pnpm_lock_yaml(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
+    audit_pnpm_lock_yaml(bytes, file_label).components
+}
+
+pub fn audit_pnpm_lock_yaml(bytes: &[u8], file_label: &str) -> LockfileAuditOutput {
     let text = String::from_utf8_lossy(bytes);
-    let mut out = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut out = LockfileAuditOutput::default();
+    let mut seen = BTreeSet::new();
+    let mut seen_specs = BTreeSet::new();
+    let mut missing_integrity = 0usize;
     let mut in_packages = false;
+    let mut cur_idx: Option<usize> = None;
+
     for raw_line in text.lines() {
         if raw_line.trim().is_empty() || raw_line.trim_start().starts_with('#') {
             continue;
@@ -404,56 +718,180 @@ pub fn parse_pnpm_lock_yaml(bytes: &[u8], file_label: &str) -> Vec<ComponentReco
         let indent = raw_line.len() - raw_line.trim_start().len();
         let trimmed = raw_line.trim();
         if indent == 0 {
+            if let Some(idx) = cur_idx.take() {
+                let c = &out.components[idx];
+                audit_integrity_hash(
+                    file_label,
+                    &c.name,
+                    c.resolved.as_deref(),
+                    c.integrity.as_deref(),
+                    &mut out.findings,
+                    &mut missing_integrity,
+                );
+            }
             in_packages = trimmed == "packages:";
             continue;
         }
-        if !in_packages || indent != 2 || !trimmed.ends_with(':') {
+        if !in_packages {
             continue;
         }
-        let key = trimmed.trim_end_matches(':').trim_matches(['\'', '"']);
-        // v6 uses `/pkg@1.2.3` or `/@scope/pkg@1.2.3`; v9 uses `pkg@1.2.3` or `@scope/pkg@1.2.3`.
-        let key = key.trim_start_matches('/');
-        // Strip peer-dep suffix like `(react@19.0.0)`
-        let base = key.split('(').next().unwrap_or(key).trim();
-        let Some((name, ver)) = base.rsplit_once('@') else {
-            continue;
-        };
-        if name.is_empty()
-            || ver.is_empty()
-            || !ver
-                .chars()
-                .next()
-                .map(|c| c.is_ascii_digit())
-                .unwrap_or(false)
-        {
+        if indent == 2 && trimmed.ends_with(':') {
+            if let Some(idx) = cur_idx.take() {
+                let c = &out.components[idx];
+                audit_integrity_hash(
+                    file_label,
+                    &c.name,
+                    c.resolved.as_deref(),
+                    c.integrity.as_deref(),
+                    &mut out.findings,
+                    &mut missing_integrity,
+                );
+            }
+            let key = trimmed.trim_end_matches(':').trim_matches(['\'', '"']);
+            let key = key.trim_start_matches('/');
+            let base = key.split('(').next().unwrap_or(key).trim();
+            let Some((name, ver)) = base.rsplit_once('@') else {
+                continue;
+            };
+            if name.is_empty()
+                || ver.is_empty()
+                || !ver
+                    .chars()
+                    .next()
+                    .map(|c| c.is_ascii_digit())
+                    .unwrap_or(false)
+            {
+                continue;
+            }
+            if !seen.insert((name.to_string(), ver.to_string())) {
+                continue;
+            }
+            if out.components.len() >= 5_000 {
+                break;
+            }
+            let idx = out.components.len();
+            out.components.push(ComponentRecord {
+                purl: Some(npm_purl(name, Some(ver))),
+                name: name.to_string(),
+                version: Some(ver.to_string()),
+                source: "lockfile".to_string(),
+                license: None,
+                file: file_label.to_string(),
+                sha256: None,
+                integrity: None,
+                resolved: None,
+                has_install_script: false,
+                confidence: Confidence::High,
+            });
+            cur_idx = Some(idx);
             continue;
         }
-        if !seen.insert((name.to_string(), ver.to_string())) {
-            continue;
+        if let Some(idx) = cur_idx {
+            if let Some(pos) = trimmed.find("integrity:") {
+                let rest = trimmed[pos + "integrity:".len()..].trim();
+                let val = rest
+                    .split([',', '}'])
+                    .next()
+                    .unwrap_or(rest)
+                    .trim()
+                    .trim_matches(['\'', '"']);
+                if !val.is_empty() {
+                    out.components[idx].integrity = Some(val.to_string());
+                }
+            }
+            if let Some(pos) = trimmed.find("tarball:") {
+                let rest = trimmed[pos + "tarball:".len()..].trim();
+                let val = rest
+                    .split([',', '}'])
+                    .next()
+                    .unwrap_or(rest)
+                    .trim()
+                    .trim_matches(['\'', '"']);
+                if !val.is_empty() {
+                    let name = out.components[idx].name.clone();
+                    audit_resolved_spec(file_label, &name, val, &mut out.findings, &mut seen_specs);
+                    out.components[idx].resolved = Some(val.to_string());
+                }
+            }
+            if trimmed.starts_with("requiresBuild:") && trimmed.ends_with("true") {
+                out.components[idx].has_install_script = true;
+            }
         }
-        out.push(ComponentRecord {
-            purl: Some(npm_purl(name, Some(ver))),
-            name: name.to_string(),
-            version: Some(ver.to_string()),
-            source: "lockfile".to_string(),
-            license: None,
-            file: file_label.to_string(),
-            sha256: None,
-            confidence: Confidence::High,
-        });
-        if out.len() >= 5_000 {
-            break;
-        }
+    }
+    if let Some(idx) = cur_idx.take() {
+        let c = &out.components[idx];
+        audit_integrity_hash(
+            file_label,
+            &c.name,
+            c.resolved.as_deref(),
+            c.integrity.as_deref(),
+            &mut out.findings,
+            &mut missing_integrity,
+        );
     }
     out
 }
 
 /// Parse yarn.lock (classic v1 and berry YAML) resolved package names and versions.
 pub fn parse_yarn_lock(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
+    audit_yarn_lock(bytes, file_label).components
+}
+
+pub fn audit_yarn_lock(bytes: &[u8], file_label: &str) -> LockfileAuditOutput {
     let text = String::from_utf8_lossy(bytes);
-    let mut out = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut out = LockfileAuditOutput::default();
+    let mut seen = BTreeSet::new();
+    let mut seen_specs = BTreeSet::new();
+    let mut missing_integrity = 0usize;
     let mut cur_name: Option<String> = None;
+    let mut cur_ver: Option<String> = None;
+    let mut cur_res: Option<String> = None;
+    let mut cur_int: Option<String> = None;
+
+    let flush = |name: &mut Option<String>,
+                 ver: &mut Option<String>,
+                 res: &mut Option<String>,
+                 intg: &mut Option<String>,
+                 out: &mut LockfileAuditOutput,
+                 seen: &mut BTreeSet<(String, String)>,
+                 seen_specs: &mut BTreeSet<String>,
+                 missing_integrity: &mut usize| {
+        if let (Some(n), Some(v)) = (name.take(), ver.take()) {
+            let r = res.take();
+            let i = intg.take();
+            if out.components.len() < 5_000 && seen.insert((n.clone(), v.clone())) {
+                if let Some(ref res_url) = r {
+                    audit_resolved_spec(file_label, &n, res_url, &mut out.findings, seen_specs);
+                }
+                audit_integrity_hash(
+                    file_label,
+                    &n,
+                    r.as_deref(),
+                    i.as_deref(),
+                    &mut out.findings,
+                    missing_integrity,
+                );
+                out.components.push(ComponentRecord {
+                    purl: Some(npm_purl(&n, Some(&v))),
+                    name: n,
+                    version: Some(v),
+                    source: "lockfile".to_string(),
+                    license: None,
+                    file: file_label.to_string(),
+                    sha256: None,
+                    integrity: i,
+                    resolved: r,
+                    has_install_script: false,
+                    confidence: Confidence::High,
+                });
+            }
+        } else {
+            *name = None;
+            *ver = None;
+            *res = None;
+            *intg = None;
+        }
+    };
 
     for raw_line in text.lines() {
         let trimmed = raw_line.trim();
@@ -461,10 +899,18 @@ pub fn parse_yarn_lock(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
             continue;
         }
         if !raw_line.starts_with(' ') && !raw_line.starts_with('\t') && trimmed.ends_with(':') {
+            flush(
+                &mut cur_name,
+                &mut cur_ver,
+                &mut cur_res,
+                &mut cur_int,
+                &mut out,
+                &mut seen,
+                &mut seen_specs,
+                &mut missing_integrity,
+            );
             let header = trimmed.trim_end_matches(':');
-            // Skip metadata header `__metadata:` in yarn berry.
             if header == "__metadata" {
-                cur_name = None;
                 continue;
             }
             let first = header
@@ -473,7 +919,6 @@ pub fn parse_yarn_lock(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
                 .unwrap_or(header)
                 .trim()
                 .trim_matches('"');
-            // Handle yarn berry `pkg@npm:^1.0.0` or classic `pkg@^1.0.0` or `@scope/pkg@^1.0.0`.
             let name = if let Some(rest) = first.strip_prefix('@') {
                 rest.find('@').map(|idx| format!("@{}", &rest[..idx]))
             } else {
@@ -482,37 +927,232 @@ pub fn parse_yarn_lock(bytes: &[u8], file_label: &str) -> Vec<ComponentRecord> {
             cur_name = name.filter(|n| !n.is_empty());
             continue;
         }
-        if let Some(name) = cur_name.clone() {
-            let ver_opt = trimmed
+        if cur_name.is_some() {
+            if let Some(v) = trimmed
                 .strip_prefix("version:")
                 .or_else(|| trimmed.strip_prefix("version "))
-                .map(|v| v.trim().trim_matches(['"', '\'']));
-            if let Some(ver) = ver_opt {
-                if !ver.is_empty()
-                    && ver
-                        .chars()
+                .map(|v| v.trim().trim_matches(['"', '\'']))
+            {
+                if !v.is_empty()
+                    && v.chars()
                         .next()
                         .map(|c| c.is_ascii_digit())
                         .unwrap_or(false)
-                    && seen.insert((name.clone(), ver.to_string()))
                 {
-                    out.push(ComponentRecord {
-                        purl: Some(npm_purl(&name, Some(ver))),
-                        name,
-                        version: Some(ver.to_string()),
-                        source: "lockfile".to_string(),
-                        license: None,
-                        file: file_label.to_string(),
-                        sha256: None,
-                        confidence: Confidence::High,
-                    });
-                    if out.len() >= 5_000 {
-                        break;
-                    }
+                    cur_ver = Some(v.to_string());
                 }
-                cur_name = None;
+            } else if let Some(r) = trimmed
+                .strip_prefix("resolved:")
+                .or_else(|| trimmed.strip_prefix("resolved "))
+                .or_else(|| trimmed.strip_prefix("resolution:"))
+                .map(|v| v.trim().trim_matches(['"', '\'']))
+            {
+                if !r.is_empty() {
+                    cur_res = Some(r.to_string());
+                }
+            } else if let Some(h) = trimmed
+                .strip_prefix("integrity:")
+                .or_else(|| trimmed.strip_prefix("integrity "))
+                .or_else(|| trimmed.strip_prefix("checksum:"))
+                .map(|v| v.trim().trim_matches(['"', '\'']))
+            {
+                if !h.is_empty() {
+                    cur_int = Some(h.to_string());
+                }
             }
         }
+    }
+    flush(
+        &mut cur_name,
+        &mut cur_ver,
+        &mut cur_res,
+        &mut cur_int,
+        &mut out,
+        &mut seen,
+        &mut seen_specs,
+        &mut missing_integrity,
+    );
+    out
+}
+
+/// Audit `.npmrc` supply-chain hygiene: plaintext registry URLs, TLS bypass, hardcoded auth tokens,
+/// script execution defaults, and release cooldown (`min-release-age`).
+pub fn audit_npmrc(bytes: &[u8], file_label: &str) -> Vec<Finding> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = Vec::new();
+    let mut has_ignore_scripts = false;
+    let mut has_min_release_age = false;
+
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        let lower = line.to_ascii_lowercase();
+        if let Some((k, v)) = line.split_once('=') {
+            let kl = k.trim().to_ascii_lowercase();
+            let vt = v.trim();
+            if kl.contains("registry") && vt.to_ascii_lowercase().starts_with("http://") {
+                out.push(make_supply_finding(
+                    "BT-NPMRC-001",
+                    ".npmrc configures plaintext HTTP registry",
+                    Severity::High,
+                    Confidence::High,
+                    "CWE-319",
+                    file_label,
+                    format!("{kl}={vt}"),
+                    "Registry downloads over HTTP permit tampering and credential interception."
+                        .to_string(),
+                    "Use an HTTPS registry URL in .npmrc.",
+                ));
+            } else if kl == "strict-ssl" && vt.eq_ignore_ascii_case("false") {
+                out.push(make_supply_finding(
+                    "BT-NPMRC-002",
+                    ".npmrc disables TLS certificate verification (strict-ssl=false)",
+                    Severity::High,
+                    Confidence::High,
+                    "CWE-295",
+                    file_label,
+                    "strict-ssl=false".to_string(),
+                    "Disabling strict-ssl exposes npm installs to TLS MITM attacks.".to_string(),
+                    "Remove strict-ssl=false and configure proper CA certificates instead.",
+                ));
+            } else if (kl.contains(":_authtoken")
+                || kl.contains(":_password")
+                || kl.contains(":_auth"))
+                && !vt.is_empty()
+                && !(vt.starts_with("${") && vt.ends_with('}'))
+            {
+                out.push(make_supply_finding(
+                    "BT-NPMRC-003",
+                    "Hardcoded registry credential in .npmrc",
+                    Severity::Critical,
+                    Confidence::High,
+                    "CWE-798",
+                    file_label,
+                    format!("{kl}=[redacted]"),
+                    "Static registry authentication credential embedded in .npmrc (raw value redacted).".to_string(),
+                    "Rotate the token and reference an environment variable such as ${NPM_TOKEN}.",
+                ));
+            } else if kl == "ignore-scripts" && vt.eq_ignore_ascii_case("true") {
+                has_ignore_scripts = true;
+            } else if kl == "min-release-age" || kl == "before" {
+                has_min_release_age = true;
+            }
+        } else if lower == "strict-ssl=false" {
+            // handled above
+        }
+    }
+
+    if !has_ignore_scripts {
+        out.push(make_supply_finding(
+            "BT-NPMRC-004",
+            ".npmrc does not set ignore-scripts=true",
+            Severity::Low,
+            Confidence::Heuristic,
+            "CWE-506",
+            file_label,
+            "ignore-scripts unset".to_string(),
+            "Dependency preinstall/postinstall scripts execute automatically during install."
+                .to_string(),
+            "Set ignore-scripts=true and run required build steps explicitly for vetted packages.",
+        ));
+    }
+    if !has_min_release_age {
+        out.push(make_supply_finding(
+            "BT-NPMRC-005",
+            ".npmrc omits dependency release cooldown (min-release-age)",
+            Severity::Info,
+            Confidence::Heuristic,
+            "CWE-829",
+            file_label,
+            "min-release-age unset".to_string(),
+            "Installing newly published package versions immediately increases exposure to compromised releases.".to_string(),
+            "Consider configuring a release cooldown window (e.g. min-release-age) in CI and developer configs.",
+        ));
+    }
+    out
+}
+
+/// Audit `.yarnrc.yml` supply-chain hygiene: scripts, SSL, unsafe HTTP whitelist, hardcoded tokens, and age gate.
+pub fn audit_yarnrc_yml(bytes: &[u8], file_label: &str) -> Vec<Finding> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut out = Vec::new();
+    let mut has_age_gate = false;
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let lower = line.to_ascii_lowercase();
+        if lower.starts_with("enablestrictssl:") && lower.ends_with("false") {
+            out.push(make_supply_finding(
+                "BT-NPMRC-002",
+                ".yarnrc.yml disables TLS verification (enableStrictSsl: false)",
+                Severity::High,
+                Confidence::High,
+                "CWE-295",
+                file_label,
+                "enableStrictSsl: false".to_string(),
+                "Disabling enableStrictSsl exposes Yarn installs to TLS MITM attacks.".to_string(),
+                "Remove enableStrictSsl: false and configure trusted CA certificates.",
+            ));
+        } else if lower.starts_with("enablescripts:") && lower.ends_with("true") {
+            out.push(make_supply_finding(
+                "BT-NPMRC-004",
+                ".yarnrc.yml explicitly enables dependency lifecycle scripts",
+                Severity::Low,
+                Confidence::High,
+                "CWE-506",
+                file_label,
+                "enableScripts: true".to_string(),
+                "Yarn allows arbitrary install-time scripts across resolved packages.".to_string(),
+                "Set enableScripts: false globally and allowlist required packages selectively.",
+            ));
+        } else if lower.starts_with("npmauthtoken:") {
+            let val = line.split_once(':').map(|(_, v)| v.trim()).unwrap_or("");
+            if !val.is_empty() && !val.contains("${") {
+                out.push(make_supply_finding(
+                    "BT-NPMRC-003",
+                    "Hardcoded npmAuthToken in .yarnrc.yml",
+                    Severity::Critical,
+                    Confidence::High,
+                    "CWE-798",
+                    file_label,
+                    "npmAuthToken: [redacted]".to_string(),
+                    "Static registry token embedded in .yarnrc.yml (raw value redacted)."
+                        .to_string(),
+                    "Rotate the token and inject it via ${NPM_TOKEN} environment expansion.",
+                ));
+            }
+        } else if lower.starts_with("unsafehttpwhitelist:") {
+            out.push(make_supply_finding(
+                "BT-NPMRC-001",
+                ".yarnrc.yml declares unsafeHttpWhitelist",
+                Severity::Medium,
+                Confidence::High,
+                "CWE-319",
+                file_label,
+                "unsafeHttpWhitelist present".to_string(),
+                "Yarn permits unencrypted HTTP requests to whitelisted hosts.".to_string(),
+                "Use HTTPS registries and remove unsafeHttpWhitelist entries.",
+            ));
+        } else if lower.starts_with("npmminimalagegate:") {
+            has_age_gate = true;
+        }
+    }
+    if !has_age_gate && !text.trim().is_empty() {
+        out.push(make_supply_finding(
+            "BT-NPMRC-005",
+            ".yarnrc.yml omits npmMinimalAgeGate cooldown",
+            Severity::Info,
+            Confidence::Heuristic,
+            "CWE-829",
+            file_label,
+            "npmMinimalAgeGate unset".to_string(),
+            "No release-age cooldown configured for freshly published packages.".to_string(),
+            "Configure npmMinimalAgeGate in .yarnrc.yml to mitigate freshly compromised releases.",
+        ));
     }
     out
 }
@@ -676,5 +1316,72 @@ productName: Example
             .electron_config
             .unwrap();
         assert!(!cfg_w.has_fuses_block);
+    }
+
+    #[test]
+    fn audits_lockfile_integrity_specs_and_registry_configs() {
+        let pkg_lock = br#"{
+            "lockfileVersion": 3,
+            "packages": {
+                "node_modules/good": {
+                    "version": "1.0.0",
+                    "resolved": "https://registry.npmjs.org/good/-/good-1.0.0.tgz",
+                    "integrity": "sha512-abc=="
+                },
+                "node_modules/weak": {
+                    "version": "2.0.0",
+                    "resolved": "http://evil.example/weak-2.0.0.tgz",
+                    "integrity": "sha1-deadbeef",
+                    "hasInstallScript": true
+                },
+                "node_modules/unpinned": {
+                    "version": "3.0.0",
+                    "resolved": "git+https://github.com/org/repo.git#main"
+                }
+            }
+        }"#;
+        let res = audit_package_lock_json(pkg_lock, "package-lock.json");
+        assert_eq!(res.components.len(), 3);
+        let rules: BTreeSet<&str> = res.findings.iter().map(|f| f.rule_id.as_str()).collect();
+        assert!(rules.contains("BT-LOCK-001"), "rules={rules:?}");
+        assert!(rules.contains("BT-LOCK-002"), "rules={rules:?}");
+        assert!(rules.contains("BT-LOCK-003"), "rules={rules:?}");
+        assert!(rules.contains("BT-SC-SCRIPT-001"), "rules={rules:?}");
+
+        let fake_tok = ["npm_", "supersecretTOKENvalue12345"].concat();
+        let npmrc = format!(
+            "registry=http://corp.local/npm/\nstrict-ssl=false\n//corp.local/npm/:_authToken={fake_tok}\n"
+        );
+        let nf = audit_npmrc(npmrc.as_bytes(), ".npmrc");
+        let nrules: BTreeSet<&str> = nf.iter().map(|f| f.rule_id.as_str()).collect();
+        assert!(nrules.contains("BT-NPMRC-001"));
+        assert!(nrules.contains("BT-NPMRC-002"));
+        assert!(nrules.contains("BT-NPMRC-003"));
+        assert!(nrules.contains("BT-NPMRC-004"));
+        assert!(nrules.contains("BT-NPMRC-005"));
+        let dumped = serde_json::to_string(&nf).unwrap();
+        assert!(!dumped.contains(&fake_tok), "raw _authToken leaked!");
+
+        let yarnrc =
+            b"enableStrictSsl: false\nenableScripts: true\nnpmAuthToken: staticsecretvalue\n";
+        let yf = audit_yarnrc_yml(yarnrc, ".yarnrc.yml");
+        assert!(yf.iter().any(|f| f.rule_id == "BT-NPMRC-003"));
+        assert!(!serde_json::to_string(&yf)
+            .unwrap()
+            .contains("staticsecretvalue"));
+    }
+
+    #[test]
+    fn proptest_lockfiles_never_panic() {
+        let mut runner = proptest::test_runner::TestRunner::default();
+        runner
+            .run(&".*", |s| {
+                let _ = audit_pnpm_lock_yaml(s.as_bytes(), "pnpm-lock.yaml");
+                let _ = audit_yarn_lock(s.as_bytes(), "yarn.lock");
+                let _ = audit_npmrc(s.as_bytes(), ".npmrc");
+                let _ = audit_yarnrc_yml(s.as_bytes(), ".yarnrc.yml");
+                Ok(())
+            })
+            .unwrap();
     }
 }

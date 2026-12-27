@@ -62,6 +62,9 @@ pub fn parse_sourcemap(
             license: None,
             file: file_label.to_string(),
             sha256: None,
+            integrity: None,
+            resolved: None,
+            has_install_script: false,
             confidence: Confidence::High,
         })
         .collect();

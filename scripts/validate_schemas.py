@@ -103,6 +103,7 @@ def main() -> int:
     ap.add_argument("--spdx", action="append", default=[])
     ap.add_argument("--sarif", action="append", default=[])
     ap.add_argument("--openapi", action="append", default=[])
+    ap.add_argument("--openvex", action="append", default=[])
     args = ap.parse_args()
 
     from jsonschema import Draft202012Validator, Draft7Validator
@@ -173,6 +174,40 @@ def main() -> int:
             print(f"[OpenAPI 3.1.0] {status} {path} (errors={len(errs)})")
             for e in errs[:5]:
                 print(f"  - {list(e.path)}: {e.message}")
+            if errs:
+                failures += 1
+
+    if args.openvex:
+        valid_status = {"not_affected", "affected", "fixed", "under_investigation"}
+        valid_just = {
+            "component_not_present",
+            "vulnerable_code_not_present",
+            "vulnerable_code_not_in_execute_path",
+            "vulnerable_code_cannot_be_controlled_by_adversary",
+            "inline_mitigations_already_exist",
+        }
+        for path in args.openvex:
+            doc = json.load(open(path, encoding="utf-8"))
+            errs = []
+            if doc.get("@context") != "https://openvex.dev/ns/v0.2.0":
+                errs.append("missing/invalid @context")
+            for k in ("@id", "author", "timestamp", "version", "statements"):
+                if k not in doc:
+                    errs.append(f"missing required field '{k}'")
+            for i, s in enumerate(doc.get("statements", [])):
+                st = s.get("status")
+                if st not in valid_status:
+                    errs.append(f"statements[{i}]: invalid status {st!r}")
+                if not s.get("vulnerability", {}).get("name"):
+                    errs.append(f"statements[{i}]: missing vulnerability.name")
+                if not s.get("products"):
+                    errs.append(f"statements[{i}]: missing products")
+                if st == "not_affected" and s.get("justification") not in valid_just and not s.get("impact_statement"):
+                    errs.append(f"statements[{i}]: not_affected requires valid justification or impact_statement")
+            status = "PASS" if not errs else "FAIL"
+            print(f"[OpenVEX 0.2.0] {status} {path} (errors={len(errs)}, statements={len(doc.get('statements', []))})")
+            for e in errs[:5]:
+                print(f"  - {e}")
             if errs:
                 failures += 1
 

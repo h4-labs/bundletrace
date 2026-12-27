@@ -57,6 +57,8 @@ pub fn emit_cyclonedx_1_7(report: &ScanReport, tlp: &str) -> Value {
     let mut components: Vec<Value> = Vec::new();
     let mut seen_comp = BTreeSet::new();
     let mut used_refs = BTreeSet::new();
+    let mut comp_ref_map: std::collections::BTreeMap<(String, String), String> =
+        std::collections::BTreeMap::new();
 
     for c in &report.components {
         let key = format!(
@@ -82,6 +84,9 @@ pub fn emit_cyclonedx_1_7(report: &ScanReport, tlp: &str) -> Value {
             )[..12]
         );
         let bom_ref = unique_bom_ref(raw_ref, &mut used_refs);
+        comp_ref_map
+            .entry((c.name.clone(), c.version.clone().unwrap_or_default()))
+            .or_insert_with(|| bom_ref.clone());
         let mut obj = json!({
             "type": "library",
             "bom-ref": bom_ref,
@@ -180,7 +185,46 @@ pub fn emit_cyclonedx_1_7(report: &ScanReport, tlp: &str) -> Value {
         })
         .collect();
 
-    json!({
+    let vulnerabilities: Vec<Value> = report
+        .vex_assessments
+        .iter()
+        .map(|v| {
+            let mut analysis = json!({
+                "state": v.status.cyclonedx_state(),
+                "detail": v.impact_statement,
+            });
+            if v.status == bt_core::VexStatus::NotAffected {
+                let cdx_just = match v.justification.as_deref() {
+                    Some("component_not_present") => "code_not_present",
+                    Some("inline_mitigations_already_exist") => "protected_by_mitigating_control",
+                    _ => "code_not_reachable",
+                };
+                analysis["justification"] = Value::String(cdx_just.to_string());
+            }
+            let target_ref = comp_ref_map
+                .get(&(v.component.clone(), v.version.clone()))
+                .cloned()
+                .unwrap_or_else(|| {
+                    v.purl
+                        .clone()
+                        .unwrap_or_else(|| format!("{}@{}", v.component, v.version))
+                });
+            json!({
+                "id": v.vuln_id,
+                "source": { "name": "bundletrace-offline-advisories" },
+                "description": v.summary,
+                "recommendation": format!("Upgrade {} to {} or later.", v.component, v.fixed_version),
+                "ratings": [{
+                    "severity": v.severity.as_str(),
+                    "method": "other"
+                }],
+                "analysis": analysis,
+                "affects": [{ "ref": target_ref }]
+            })
+        })
+        .collect();
+
+    let mut doc = json!({
         "bomFormat": "CycloneDX",
         "specVersion": "1.7",
         "serialNumber": deterministic_urn_uuid(&report.target_digest_sha256),
@@ -219,5 +263,9 @@ pub fn emit_cyclonedx_1_7(report: &ScanReport, tlp: &str) -> Value {
             {"name": "bundletrace:server-actions-count", "value": report.server_actions.len().to_string()},
             {"name": "bundletrace:findings-count", "value": report.findings.len().to_string()}
         ]
-    })
+    });
+    if !vulnerabilities.is_empty() {
+        doc["vulnerabilities"] = Value::Array(vulnerabilities);
+    }
+    doc
 }

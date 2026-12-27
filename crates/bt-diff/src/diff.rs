@@ -419,6 +419,7 @@ mod tests {
             electron_binary: None,
             extension: None,
             findings,
+            vex_assessments: vec![],
             stats: ScanStats::default(),
             limitations: vec![],
         }

@@ -8,15 +8,16 @@ use bt_core::{
 use bt_diff::{diff_reports, reconcile_surfaces};
 use bt_emit::{
     emit_cli_mcp_contract, emit_cra_markdown, emit_cyclonedx_1_7, emit_diff_html,
-    emit_diff_markdown, emit_html, emit_markdown, emit_openapi_3_1, emit_sarif_2_1, emit_spdx_2_3,
+    emit_diff_markdown, emit_html, emit_markdown, emit_openapi_3_1, emit_openvex_0_2,
+    emit_sarif_2_1, emit_spdx_2_3,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
 use bt_ingest::{
     build_synthetic_asar, finalize_entries, ingest_path, IngestFileKind, IngestedBundle,
 };
 use bt_js::{
-    analyze_js_source, build_ipc_bridges, check_known_advisories, inspect_webmcp_description,
-    scan_html_content,
+    analyze_js_source, analyze_lifecycle_script, assess_advisories_with_vex, build_ipc_bridges,
+    inspect_webmcp_description, load_offline_osv_advisories, scan_html_content,
 };
 use chrono::Utc;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -49,6 +50,7 @@ enum OutputFormat {
     Html,
     Cra,
     Spdx,
+    Openvex,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -126,6 +128,9 @@ enum Commands {
         /// Optional baseline bundletrace JSON report; suppresses unchanged finding fingerprints
         #[arg(long)]
         baseline: Option<PathBuf>,
+        /// Optional offline directory of OSV JSON advisory files (ecosystem npm)
+        #[arg(long)]
+        osv_dir: Option<PathBuf>,
         /// Append a concise Markdown summary table to GITHUB_STEP_SUMMARY when set
         #[arg(long)]
         github_summary: bool,
@@ -173,6 +178,9 @@ enum Commands {
     AuditCve {
         /// Path to bundle directory, .asar, .vsix, .crx, or existing bundletrace JSON report
         target: PathBuf,
+        /// Optional offline directory of OSV JSON advisory files (ecosystem npm)
+        #[arg(long)]
+        osv_dir: Option<PathBuf>,
         /// Exit with code 1 when any advisory finding meets or exceeds this severity
         #[arg(long)]
         fail_on: Option<Severity>,
@@ -629,7 +637,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         ..Default::default()
     };
 
-    let mut findings = Vec::new();
+    let mut findings = bundle.findings;
     let mut components = bundle.components;
     let mut endpoints = Vec::new();
     let mut ipc_channels = Vec::new();
@@ -728,24 +736,10 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
     }
 
     for (file, hook, cmd) in &bundle.lifecycle_scripts {
-        let lower = cmd.to_ascii_lowercase();
-        if lower.contains("curl ")
-            || lower.contains("wget ")
-            || lower.contains("powershell")
-            || lower.contains("node -e")
-            || lower.contains("base64")
-        {
-            findings.push(make_ext_finding(
-                "BT-EXT-002",
-                "Suspicious package lifecycle script",
-                Severity::High,
-                Confidence::Heuristic,
-                "CWE-506",
-                file,
-                format!("{hook}: {cmd}"),
-                format!("Lifecycle hook '{hook}' invokes a network/eval/shell loader pattern."),
-                "Audit install-time scripts and remove dynamic remote execution.",
-            ));
+        for sf in analyze_lifecycle_script(file, hook, cmd) {
+            if findings.len() < limits.max_findings {
+                findings.push(sf);
+            }
         }
     }
 
@@ -855,6 +849,8 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         .map(|(path, src)| analyze_js_source(path, src, 250))
         .collect();
 
+    let mut reachability_hints = BTreeSet::new();
+    let mut native_loads_all = Vec::new();
     for res in per_file {
         if res.parse_error {
             stats.parse_errors += 1;
@@ -866,6 +862,8 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         webmcp_tools.extend(res.webmcp_tools);
         server_actions.extend(res.server_actions);
         crypto_assets.extend(res.crypto_assets);
+        reachability_hints.extend(res.reachability_hints);
+        native_loads_all.extend(res.native_loads);
         for (h, s, p, _l, _c) in res.raw_urls {
             let entry = service_agg.entry((h, s)).or_default();
             if entry.0.len() < 10 {
@@ -876,6 +874,16 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         for f in res.findings {
             if findings.len() < limits.max_findings {
                 findings.push(f);
+            }
+        }
+    }
+
+    // Escalate BT-NATIVELOAD-001 when any unsigned native binary was packaged alongside JS loaders.
+    if !native_loads_all.is_empty() && native_binaries.iter().any(|b| b.contains("sig=missing")) {
+        for f in &mut findings {
+            if f.rule_id == "BT-NATIVELOAD-001" {
+                f.severity = Severity::High;
+                f.message = "Module dynamically loads a native addon and the artifact also ships unsigned native binaries (sig=missing).".to_string();
             }
         }
     }
@@ -892,7 +900,15 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         comp_map.entry(k).or_insert(c);
     }
     let components: Vec<_> = comp_map.into_values().collect();
-    for cve_f in check_known_advisories(&components) {
+    let has_full_js_visibility =
+        stats.js_files_parsed > 0 && stats.parse_errors == 0 && !stats.truncated;
+    let (cve_findings, mut vex_assessments) = assess_advisories_with_vex(
+        &components,
+        &reachability_hints,
+        !server_actions.is_empty(),
+        has_full_js_visibility,
+    );
+    for cve_f in cve_findings {
         if findings.len() < limits.max_findings {
             findings.push(cve_f);
         }
@@ -906,6 +922,45 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
     }
 
     if let Some(ref eb) = bundle.electron_binary {
+        if eb.fuses.vulnerable_cve_2026_70597 {
+            let ver = eb
+                .fuses
+                .electron_version
+                .clone()
+                .unwrap_or_else(|| "unknown".to_string());
+            let run_as_node_disabled = eb
+                .fuses
+                .fuses
+                .iter()
+                .any(|f| f.name == "RunAsNode" && f.state == "DISABLED");
+            let (status, justification, impact) = if run_as_node_disabled {
+                (
+                    bt_core::VexStatus::NotAffected,
+                    Some("inline_mitigations_already_exist".to_string()),
+                    "Electron binary version precedes CVE-2026-70597 patch, though RunAsNode fuse is DISABLED.".to_string(),
+                )
+            } else {
+                (
+                    bt_core::VexStatus::Affected,
+                    None,
+                    "Electron binary precedes CVE-2026-70597 patch release (39.8.8 / 40.9.0 / 41.2.1).".to_string(),
+                )
+            };
+            vex_assessments.push(bt_core::VexAssessment {
+                vuln_id: "CVE-2026-70597".to_string(),
+                cwe: Some("CWE-362".to_string()),
+                component: "electron".to_string(),
+                version: ver.clone(),
+                purl: Some(format!("pkg:npm/electron@{ver}")),
+                severity: Severity::High,
+                status,
+                justification,
+                impact_statement: impact,
+                fixed_version: "39.8.8 / 40.9.0 / 41.2.1".to_string(),
+                source_file: eb.fuses.binary_path.clone(),
+                summary: "Electron binary precedes CVE-2026-70597 patch release.".to_string(),
+            });
+        }
         for ef in build_electron_binary_findings(eb, &findings) {
             if findings.len() < limits.max_findings {
                 findings.push(ef);
@@ -989,6 +1044,7 @@ fn analyze_ingested(bundle: IngestedBundle, limits: &ScanLimits, logger: &Logger
         electron_binary: bundle.electron_binary,
         extension: bundle.extension,
         findings,
+        vex_assessments,
         stats,
         limitations: ScanReport::default_limitations(),
     }
@@ -1009,6 +1065,7 @@ fn render_report(report: &ScanReport, format: OutputFormat, tlp: &str) -> Result
         OutputFormat::Html => Ok(emit_html(report)),
         OutputFormat::Cra => Ok(emit_cra_markdown(report)),
         OutputFormat::Spdx => Ok(serde_json::to_string_pretty(&emit_spdx_2_3(report))?),
+        OutputFormat::Openvex => Ok(serde_json::to_string_pretty(&emit_openvex_0_2(report))?),
     }
 }
 
@@ -1388,6 +1445,7 @@ fn run() -> Result<ExitCode> {
             ignore_paths,
             min_confidence,
             baseline,
+            osv_dir,
             github_summary,
             max_file_bytes,
             max_files,
@@ -1424,6 +1482,19 @@ fn run() -> Result<ExitCode> {
             );
             let bundle = ingest_path(&target, &limits)?;
             let mut report = analyze_ingested(bundle, &limits, &logger);
+            if let Some(ref od) = osv_dir {
+                let (osv_f, osv_v) = load_offline_osv_advisories(
+                    od,
+                    &report.components,
+                    &BTreeSet::new(),
+                    !report.server_actions.is_empty(),
+                    report.stats.js_files_parsed > 0
+                        && report.stats.parse_errors == 0
+                        && !report.stats.truncated,
+                );
+                report.findings.extend(osv_f);
+                report.vex_assessments.extend(osv_v);
+            }
 
             let har_eps = if let Some(hp) = &har {
                 let hres = parse_har_file(hp, &limits)?;
@@ -1530,15 +1601,40 @@ fn run() -> Result<ExitCode> {
                 Ok(ExitCode::SUCCESS)
             }
         }
-        Commands::AuditCve { target, fail_on } => {
+        Commands::AuditCve {
+            target,
+            osv_dir,
+            fail_on,
+        } => {
             let limits = ScanLimits::default();
             let rep = load_report_or_scan(&target, &limits, &logger)?;
-            let hits = check_known_advisories(&rep.components);
+            let (mut hits, mut vex) = assess_advisories_with_vex(
+                &rep.components,
+                &BTreeSet::new(),
+                !rep.server_actions.is_empty(),
+                rep.stats.js_files_parsed > 0
+                    && rep.stats.parse_errors == 0
+                    && !rep.stats.truncated,
+            );
+            if let Some(ref od) = osv_dir {
+                let (of, ov) = load_offline_osv_advisories(
+                    od,
+                    &rep.components,
+                    &BTreeSet::new(),
+                    !rep.server_actions.is_empty(),
+                    rep.stats.js_files_parsed > 0
+                        && rep.stats.parse_errors == 0
+                        && !rep.stats.truncated,
+                );
+                hits.extend(of);
+                vex.extend(ov);
+            }
             let max_sev = hits.iter().map(|f| f.severity).max();
             write_stdout_line(&serde_json::to_string_pretty(&json!({
                 "target": rep.target,
                 "componentsChecked": rep.components.len(),
                 "advisoriesMatched": hits.len(),
+                "vexAssessments": vex,
                 "findings": hits,
             }))?)?;
             if check_threshold(max_sev, fail_on) {

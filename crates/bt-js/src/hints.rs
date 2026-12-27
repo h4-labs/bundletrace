@@ -40,6 +40,9 @@ pub fn extract_banner_components(source: &str, file: &str) -> Vec<ComponentRecor
             license: None,
             file: file.to_string(),
             sha256: None,
+            integrity: None,
+            resolved: None,
+            has_install_script: false,
             confidence: Confidence::Heuristic,
         });
     }

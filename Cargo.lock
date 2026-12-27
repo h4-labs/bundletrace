@@ -148,7 +148,7 @@ dependencies = [
 
 [[package]]
 name = "bt-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "chrono",
  "hex",
@@ -162,7 +162,7 @@ dependencies = [
 
 [[package]]
 name = "bt-diff"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bt-core",
  "serde",
@@ -172,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "bt-emit"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bt-core",
  "bt-diff",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "bt-har"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bt-core",
  "proptest",
@@ -199,7 +199,7 @@ dependencies = [
 
 [[package]]
 name = "bt-ingest"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bt-core",
  "hex",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "bt-js"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "bt-core",
  "oxc_allocator",
@@ -241,7 +241,7 @@ checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
 name = "bundletrace"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "anyhow",
  "bt-core",

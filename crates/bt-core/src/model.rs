@@ -280,7 +280,58 @@ pub struct ComponentRecord {
     pub file: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub integrity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_install_script: bool,
     pub confidence: Confidence,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VexStatus {
+    Affected,
+    NotAffected,
+    UnderInvestigation,
+}
+
+impl VexStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            VexStatus::Affected => "affected",
+            VexStatus::NotAffected => "not_affected",
+            VexStatus::UnderInvestigation => "under_investigation",
+        }
+    }
+
+    pub fn cyclonedx_state(self) -> &'static str {
+        match self {
+            VexStatus::Affected => "exploitable",
+            VexStatus::NotAffected => "not_affected",
+            VexStatus::UnderInvestigation => "in_triage",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VexAssessment {
+    pub vuln_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cwe: Option<String>,
+    pub component: String,
+    pub version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub purl: Option<String>,
+    pub severity: Severity,
+    pub status: VexStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
+    pub impact_statement: String,
+    pub fixed_version: String,
+    pub source_file: String,
+    pub summary: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -419,6 +470,8 @@ pub struct ScanReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub extension: Option<ExtensionMetadata>,
     pub findings: Vec<Finding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vex_assessments: Vec<VexAssessment>,
     pub stats: ScanStats,
     pub limitations: Vec<String>,
 }

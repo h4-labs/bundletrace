@@ -5,6 +5,7 @@ pub mod diff_html;
 pub mod html;
 pub mod markdown;
 pub mod openapi;
+pub mod openvex;
 pub mod sarif;
 pub mod spdx;
 
@@ -15,6 +16,7 @@ pub use diff_html::emit_diff_html;
 pub use html::emit_html;
 pub use markdown::{emit_diff_markdown, emit_markdown};
 pub use openapi::emit_openapi_3_1;
+pub use openvex::emit_openvex_0_2;
 pub use sarif::emit_sarif_2_1;
 pub use spdx::emit_spdx_2_3;
 
@@ -43,6 +45,9 @@ mod tests {
                 license: Some("MIT".into()),
                 file: "package.json".into(),
                 sha256: None,
+                integrity: None,
+                resolved: None,
+                has_install_script: false,
                 confidence: Confidence::High,
             }],
             endpoints: vec![EndpointRecord {
@@ -110,6 +115,7 @@ mod tests {
                 fingerprint: "fp1".into(),
             }],
             stats: ScanStats::default(),
+            vex_assessments: vec![],
             limitations: vec!["demo limit".into()],
         }
     }
@@ -166,5 +172,9 @@ mod tests {
         assert_eq!(spdx["spdxVersion"], "SPDX-2.3");
         assert_eq!(spdx["dataLicense"], "CC0-1.0");
         assert_eq!(spdx["packages"].as_array().unwrap().len(), 2);
+
+        let ov = emit_openvex_0_2(&r);
+        assert_eq!(ov["@context"], "https://openvex.dev/ns/v0.2.0");
+        assert_eq!(ov["author"], "bundletrace");
     }
 }

@@ -47,6 +47,20 @@ pub fn emit_sarif_2_1(report: &ScanReport) -> Value {
         if let Some(chain) = &f.taint_chain {
             props["taintChain"] = json!(chain);
         }
+        if f.rule_id == "BT-CVE-001" {
+            if let Some(cve) = f.title.split(':').next() {
+                if let Some(vex) = report
+                    .vex_assessments
+                    .iter()
+                    .find(|v| v.vuln_id == cve.trim())
+                {
+                    props["vexStatus"] = Value::String(vex.status.as_str().to_string());
+                    if let Some(j) = &vex.justification {
+                        props["vexJustification"] = Value::String(j.clone());
+                    }
+                }
+            }
+        }
 
         let mut result_obj = json!({
             "ruleId": f.rule_id,

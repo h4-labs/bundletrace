@@ -124,8 +124,24 @@ pub fn emit_cra_markdown(report: &ScanReport) -> String {
         "| Software Bill of Materials (SBOM) coverage | Annex I, Part II (1) | {} | `{total_comp}` components (`{versioned}` versioned; `{manifest_n}` manifest/lockfile, `{banner_n}` banner/inlined). Attach `--format cyclonedx`. |",
         status(total_comp > 0)
     ));
+    let vex_affected = report
+        .vex_assessments
+        .iter()
+        .filter(|v| v.status == bt_core::VexStatus::Affected)
+        .count();
+    let vex_not_affected = report
+        .vex_assessments
+        .iter()
+        .filter(|v| v.status == bt_core::VexStatus::NotAffected)
+        .count();
+    let vex_triage = report
+        .vex_assessments
+        .iter()
+        .filter(|v| v.status == bt_core::VexStatus::UnderInvestigation)
+        .count();
+
     lines.push(format!(
-        "| Known exploitable vulnerabilities (curated offline check) | Annex I, Part I | {} | `{cve_hits}` exact offline CVE matches (`BT-CVE-001`). Supplement with full OSV/NVD feed. |",
+        "| Known exploitable vulnerabilities (curated offline check + VEX) | Annex I, Part I | {} | `{cve_hits}` offline matches (`BT-CVE-001`; VEX: `{vex_affected}` affected, `{vex_triage}` under_investigation, `{vex_not_affected}` not_affected). Attach `--format openvex` or `--osv-dir`. |",
         status(cve_hits == 0)
     ));
     lines.push(format!(

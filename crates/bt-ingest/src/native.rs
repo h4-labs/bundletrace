@@ -157,6 +157,9 @@ impl NativeBinaryInfo {
             license: None,
             file: self.path.clone(),
             sha256: Some(self.sha256.clone()),
+            integrity: None,
+            resolved: None,
+            has_install_script: false,
             confidence: Confidence::High,
         }
     }

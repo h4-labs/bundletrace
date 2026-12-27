@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.13.0] - 2026-12-27
+
+- **Lockfile Integrity, Provenance & Config Hygiene (`bt-ingest::manifest`):**
+  - Preserved `integrity`, `resolved`, and `hasInstallScript` across `package-lock.json`, `pnpm-lock.yaml` (v6/v9), and `yarn.lock` (classic v1 + berry YAML); emits `BT-LOCK-001` (missing or SHA-1 weak integrity), `BT-LOCK-002` (plaintext HTTP/Git, unpinned non-SHA-40 Git refs, mutable `*`/`latest` specs, non-standard external tarballs), and `BT-LOCK-003` (mixed-registry drift / dependency-confusion risk).
+  - Expanded `package.json` lifecycle hook coverage (`preinstall`, `install`, `postinstall`, `prepare`, `preuninstall`, `postuninstall`, `prepack`, `prepublishOnly`).
+  - Added `.npmrc` and `.yarnrc.yml` supply-chain auditors (`BT-NPMRC-001..005`: HTTP registry / `unsafeHttpWhitelist`, `strict-ssl=false`, redacted hardcoded `_authToken`/`npmAuthToken`, `ignore-scripts`/`enableScripts`, and release-cooldown `min-release-age`/`npmMinimalAgeGate`).
+- **Behavioral Supply-Chain & AST Rules (`bt-js::supply_chain`, `bt-js::analyzer`):**
+  - Added `analyze_lifecycle_script` (`BT-SC-SCRIPT-001..004`: download-and-execute pipes, encoded PowerShell, inline `node -e` loaders, credential/token/publish/workflow references, temp droppers, and persistence hooks).
+  - Added high-precision obfuscation and loader checks (`BT-SC-OBF-001` `_0x` string-array rotation, `BT-SC-OBF-002` AST `eval`/`new Function`/`vm.runIn*` on `atob`/`Buffer.from(..., 'base64'|'hex')`, `BT-SC-OBF-003` dynamic/reflective `child_process`/`dlopen` lookups, `BT-SC-OBF-004` inline `WebAssembly.instantiate` byte arrays).
+  - Correlated `BT-SC-ENVDUMP-001` with outbound HTTP/WS/webhook egress in the same module (downgrading isolated reads to `Low`/`Info` and escalating co-occurring egress to `High`/`Medium`).
+  - Added `BT-POSTMSG-SEND-001` (`postMessage(nonLiteral, '*')`), `BT-PROTO-001` (tainted computed property writes lacking `__proto__`/`constructor`/`prototype` guards), `BT-ELECTRON-NAV-001` (tainted `loadURL` and unvalidated `setWindowOpenHandler`), and `BT-NATIVELOAD-001` (`require('*.node')` / `process.dlopen`, escalated to `High` alongside unsigned native binaries).
+- **OpenVEX v0.2.0, CycloneDX 1.7 VEX & Offline OSV (`bt-emit::openvex`, `bt-js::advisories`):**
+  - Added `--format openvex` (`@context: https://openvex.dev/ns/v0.2.0`) and populated CycloneDX 1.7 `vulnerabilities[]` with `analysis.state`, `analysis.justification`, and `affects[].ref` mapped to emitted `bom-ref`s, plus SARIF `vexStatus` properties and EU CRA VEX counts.
+  - Added conservative static reachability classification (`affected` / `not_affected` / `under_investigation`) backed by AST `reachability_hints` (`lodash.template`, RSC `server_actions`, `electron_binary` `RunAsNode` fuse state for `CVE-2026-70597`).
+  - Added `--osv-dir <path>` on `scan` and `audit-cve` for 100% offline OSV JSON (`npm` SEMVER) matching, and expanded curated advisories to cover `braces` (`CVE-2024-4068`), `tar` (`CVE-2024-28863`), `express` (`CVE-2024-43796`), and `send` (`CVE-2024-43799`).
+  - Extended `scripts/validate_schemas.py` with `--openvex` structural validation.
+
 ## [0.10.0] - 2026-12-26
 
 - **Policy Config & Filtering Controls (`.bundletrace.yaml` / `--config`, `--ignore-rule`, `--ignore-path`, `--min-confidence`):**

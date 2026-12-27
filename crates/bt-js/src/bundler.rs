@@ -72,6 +72,9 @@ pub fn detect_inlined_deps(src: &str, file: &str) -> Vec<ComponentRecord> {
                 license: None,
                 file: file.to_string(),
                 sha256: None,
+                integrity: None,
+                resolved: None,
+                has_install_script: false,
                 confidence: Confidence::Heuristic,
             });
         }

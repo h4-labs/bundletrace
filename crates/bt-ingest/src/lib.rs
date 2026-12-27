@@ -13,14 +13,18 @@ pub use electron_bin::{
     scan_electron_fuses_bytes, scan_electron_fuses_file, ELECTRON_FUSE_SENTINEL,
 };
 pub use manifest::{
+    audit_npmrc, audit_package_lock_json, audit_pnpm_lock_yaml, audit_yarn_lock, audit_yarnrc_yml,
     parse_browser_manifest, parse_electron_builder_config, parse_package_json,
     parse_package_lock_json, parse_pnpm_lock_yaml, parse_yarn_lock, ElectronConfigAudit,
+    LockfileAuditOutput,
 };
 pub use native::{inspect_native_binary, is_native_binary_path, NativeBinaryInfo};
 pub use sourcemap::{parse_sourcemap, SourceMapInfo};
 
 use bt_core::redact::sha256_hex;
-use bt_core::{ArtifactKind, ComponentRecord, ElectronBinaryAudit, ExtensionMetadata, ScanLimits};
+use bt_core::{
+    ArtifactKind, ComponentRecord, ElectronBinaryAudit, ExtensionMetadata, Finding, ScanLimits,
+};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
@@ -67,6 +71,7 @@ pub struct IngestedBundle {
     pub target_digest_sha256: String,
     pub files: Vec<IngestedFile>,
     pub components: Vec<ComponentRecord>,
+    pub findings: Vec<Finding>,
     pub extension: Option<ExtensionMetadata>,
     pub lifecycle_scripts: Vec<(String, String, String)>,
     pub native_binaries: Vec<NativeBinaryInfo>,
@@ -96,6 +101,9 @@ pub fn classify_file_kind(path: &str) -> Option<IngestFileKind> {
     } else if lower.ends_with(".json")
         || lower.ends_with("pnpm-lock.yaml")
         || lower.ends_with("yarn.lock")
+        || lower.ends_with(".npmrc")
+        || lower.ends_with(".yarnrc.yml")
+        || lower.ends_with(".yarnrc.yaml")
         || lower.ends_with("electron-builder.yml")
         || lower.ends_with("electron-builder.yaml")
     {
@@ -380,6 +388,7 @@ pub fn finalize_entries(
 ) -> IngestedBundle {
     let mut files = Vec::new();
     let mut components = Vec::new();
+    let mut findings = Vec::new();
     let mut extension: Option<ExtensionMetadata> = None;
     let mut lifecycle_scripts = Vec::new();
     let mut native_binaries = Vec::new();
@@ -409,6 +418,7 @@ pub fn finalize_entries(
                 if fname == "package.json" {
                     if let Some(m) = parse_package_json(&e.bytes, &e.path) {
                         components.extend(m.components);
+                        findings.extend(m.findings);
                         if let Some(ev) = m.electron_dep_version {
                             electron_dep_versions.push((e.path.clone(), ev));
                         }
@@ -433,11 +443,21 @@ pub fn finalize_entries(
                         electron_configs.push(ec);
                     }
                 } else if fname == "package-lock.json" {
-                    components.extend(parse_package_lock_json(&e.bytes, &e.path));
+                    let res = audit_package_lock_json(&e.bytes, &e.path);
+                    components.extend(res.components);
+                    findings.extend(res.findings);
                 } else if fname == "pnpm-lock.yaml" {
-                    components.extend(parse_pnpm_lock_yaml(&e.bytes, &e.path));
+                    let res = audit_pnpm_lock_yaml(&e.bytes, &e.path);
+                    components.extend(res.components);
+                    findings.extend(res.findings);
                 } else if fname == "yarn.lock" {
-                    components.extend(parse_yarn_lock(&e.bytes, &e.path));
+                    let res = audit_yarn_lock(&e.bytes, &e.path);
+                    components.extend(res.components);
+                    findings.extend(res.findings);
+                } else if fname == ".npmrc" {
+                    findings.extend(audit_npmrc(&e.bytes, &e.path));
+                } else if fname == ".yarnrc.yml" || fname == ".yarnrc.yaml" {
+                    findings.extend(audit_yarnrc_yml(&e.bytes, &e.path));
                 } else if fname == "manifest.json" {
                     if let Some(m) = parse_browser_manifest(&e.bytes, &e.path) {
                         if extension.is_none() {
@@ -492,6 +512,7 @@ pub fn finalize_entries(
         target_digest_sha256: digest,
         files,
         components,
+        findings,
         extension,
         lifecycle_scripts,
         native_binaries,
