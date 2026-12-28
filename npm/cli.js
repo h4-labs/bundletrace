@@ -36,7 +36,10 @@ function download(url, dest) {
       }
       if (res.statusCode !== 200) {
         res.resume();
-        return reject(new Error(`HTTP ${res.statusCode} fetching ${url}`));
+        const hint = res.statusCode === 404
+          ? " (no prebuilt binary for this release/platform; install via 'brew install h4-labs/tap/bundletrace' or cargo)"
+          : "";
+        return reject(new Error(`HTTP ${res.statusCode} fetching ${url}${hint}`));
       }
       const out = fs.createWriteStream(dest);
       res.pipe(out);
