@@ -7,7 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 
-const { platformInfo, download, sha256File, verifyChecksum, ensureBinary } = require("./cli.js");
+const { platformInfo, download, sha256File, verifyChecksum, resolveExtractedBinary, ensureBinary } = require("./cli.js");
 
 test("platformInfo matches current host runtime", () => {
   const info = platformInfo();
@@ -42,10 +42,35 @@ test("platformInfo rejects darwin-x64 upfront with source install guidance", () 
 test("download refuses non-HTTPS URLs", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bt-npm-dl-"));
   try {
+    const dest = path.join(dir, "out.tar.gz");
     await assert.rejects(
-      () => download("http://example.com/archive.tar.gz", path.join(dir, "out.tar.gz")),
+      () => download("http://example.com/archive.tar.gz", dest),
       /Refusing non-HTTPS download URL/
     );
+    assert.equal(fs.existsSync(dest), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveExtractedBinary promotes legacy nested Windows archive path and fails if missing", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bt-npm-nested-"));
+  try {
+    const triple = "x86_64-pc-windows-msvc";
+    const nestedDir = path.join(dir, "target", triple, "release");
+    fs.mkdirSync(nestedDir, { recursive: true });
+    fs.writeFileSync(path.join(nestedDir, "bundletrace.exe"), "fake-pe");
+    const promoted = resolveExtractedBinary(dir, triple, ".exe");
+    assert.equal(promoted, path.join(dir, "bundletrace.exe"));
+    assert.equal(fs.readFileSync(promoted, "utf8"), "fake-pe");
+    assert.equal(fs.existsSync(path.join(dir, "target")), false);
+
+    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "bt-npm-empty-"));
+    try {
+      assert.throws(() => resolveExtractedBinary(emptyDir, triple, ".exe"), /did not contain bundletrace\.exe/);
+    } finally {
+      fs.rmSync(emptyDir, { recursive: true, force: true });
+    }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

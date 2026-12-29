@@ -27,7 +27,7 @@ function platformInfo(platform = process.platform, arch = process.arch) {
   }
 }
 
-function download(rawUrl, dest, redirectsLeft = 5) {
+function download(rawUrl, dest, redirectsLeft = 5, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
     let parsed;
     try {
@@ -38,28 +38,63 @@ function download(rawUrl, dest, redirectsLeft = 5) {
     if (parsed.protocol !== "https:") {
       return reject(new Error(`Refusing non-HTTPS download URL: ${rawUrl}`));
     }
+    let settled = false;
+    const cleanup = () => {
+      try {
+        if (fs.existsSync(dest)) fs.unlinkSync(dest);
+      } catch {
+        // Ignore cleanup failures.
+      }
+    };
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
     const req = https.get(parsed, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         if (redirectsLeft <= 0) {
-          return reject(new Error(`Too many redirects fetching ${rawUrl}`));
+          return fail(new Error(`Too many redirects fetching ${rawUrl}`));
         }
-        const nextUrl = new URL(res.headers.location, parsed).toString();
-        return download(nextUrl, dest, redirectsLeft - 1).then(resolve, reject);
+        let nextUrl;
+        try {
+          nextUrl = new URL(res.headers.location, parsed).toString();
+        } catch {
+          return fail(new Error(`Invalid redirect URL from ${rawUrl}`));
+        }
+        settled = true;
+        return download(nextUrl, dest, redirectsLeft - 1, timeoutMs).then(resolve, reject);
       }
       if (res.statusCode !== 200) {
         res.resume();
         const hint = res.statusCode === 404
           ? " (no prebuilt binary for this release/platform; install via 'brew install h4-labs/tap/bundletrace' or cargo)"
           : "";
-        return reject(new Error(`HTTP ${res.statusCode} fetching ${rawUrl}${hint}`));
+        return fail(new Error(`HTTP ${res.statusCode} fetching ${rawUrl}${hint}`));
       }
       const out = fs.createWriteStream(dest);
+      res.on("error", (err) => {
+        out.destroy();
+        fail(err);
+      });
       res.pipe(out);
-      out.on("finish", () => out.close(resolve));
-      out.on("error", reject);
+      out.on("finish", () => {
+        out.close((err) => {
+          if (err) return fail(err);
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        });
+      });
+      out.on("error", fail);
     });
-    req.on("error", reject);
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(`Timeout fetching ${rawUrl}`));
+    });
+    req.on("error", fail);
   });
 }
 
@@ -86,6 +121,19 @@ function verifyChecksum(sumsText, asset, archivePath) {
   return actual;
 }
 
+function resolveExtractedBinary(cacheDir, triple, ext) {
+  const binPath = path.join(cacheDir, `bundletrace${ext}`);
+  if (fs.existsSync(binPath)) return binPath;
+  // Older Windows release zips (<= v0.13.0) preserved target/<triple>/release/bundletrace.exe.
+  const nestedPath = path.join(cacheDir, "target", triple, "release", `bundletrace${ext}`);
+  if (fs.existsSync(nestedPath)) {
+    fs.copyFileSync(nestedPath, binPath);
+    fs.rmSync(path.join(cacheDir, "target"), { recursive: true, force: true });
+    return binPath;
+  }
+  throw new Error(`Extracted archive did not contain bundletrace${ext} in ${cacheDir}`);
+}
+
 async function ensureBinary() {
   const override = process.env.BUNDLETRACE_BIN;
   if (override && fs.existsSync(override)) return override;
@@ -101,32 +149,34 @@ async function ensureBinary() {
   const archivePath = path.join(cacheDir, asset);
   const sumsPath = path.join(cacheDir, "SHA256SUMS.txt");
 
-  await download(`${base}/SHA256SUMS.txt`, sumsPath);
-  await download(`${base}/${asset}`, archivePath);
-
-  const sumsText = fs.readFileSync(sumsPath, "utf8");
   try {
-    verifyChecksum(sumsText, asset, archivePath);
-  } catch (err) {
-    if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
-    throw err;
-  }
+    await download(`${base}/SHA256SUMS.txt`, sumsPath);
+    await download(`${base}/${asset}`, archivePath);
 
-  if (archive === "tar.gz") {
-    const r = spawnSync("tar", ["-xzf", archivePath, "-C", cacheDir], { stdio: "inherit" });
-    if (r.status !== 0) throw new Error("Failed to extract tar.gz release archive");
-    fs.chmodSync(binPath, 0o755);
-  } else {
-    const escPs = (s) => s.replace(/'/g, "''");
-    const r = spawnSync(
-      "powershell",
-      ["-NoProfile", "-Command", `Expand-Archive -Path '${escPs(archivePath)}' -DestinationPath '${escPs(cacheDir)}' -Force`],
-      { stdio: "inherit" }
-    );
-    if (r.status !== 0) throw new Error("Failed to extract zip release archive");
+    const sumsText = fs.readFileSync(sumsPath, "utf8");
+    verifyChecksum(sumsText, asset, archivePath);
+
+    if (archive === "tar.gz") {
+      const r = spawnSync("tar", ["-xzf", archivePath, "-C", cacheDir], { stdio: "inherit" });
+      if (r.status !== 0) throw new Error("Failed to extract tar.gz release archive");
+    } else {
+      const escPs = (s) => s.replace(/'/g, "''");
+      const r = spawnSync(
+        "powershell",
+        ["-NoProfile", "-Command", `Expand-Archive -Path '${escPs(archivePath)}' -DestinationPath '${escPs(cacheDir)}' -Force`],
+        { stdio: "inherit" }
+      );
+      if (r.status !== 0) throw new Error("Failed to extract zip release archive");
+    }
+    const resolved = resolveExtractedBinary(cacheDir, triple, ext);
+    if (archive === "tar.gz") {
+      fs.chmodSync(resolved, 0o755);
+    }
+    return resolved;
+  } finally {
+    if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
+    if (fs.existsSync(sumsPath)) fs.unlinkSync(sumsPath);
   }
-  fs.unlinkSync(archivePath);
-  return binPath;
 }
 
 if (require.main === module) {
@@ -140,5 +190,5 @@ if (require.main === module) {
       process.exit(2);
     });
 } else {
-  module.exports = { platformInfo, download, sha256File, verifyChecksum, ensureBinary };
+  module.exports = { platformInfo, download, sha256File, verifyChecksum, resolveExtractedBinary, ensureBinary };
 }

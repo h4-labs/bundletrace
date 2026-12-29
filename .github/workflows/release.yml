@@ -40,13 +40,20 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          OUT="dist"
+          OUT="$(pwd)/dist"
           mkdir -p "$OUT"
-          BIN="target/${{ matrix.target }}/release/bundletrace${{ matrix.ext }}"
+          BIN="$(pwd)/target/${{ matrix.target }}/release/bundletrace${{ matrix.ext }}"
           if [ "${{ runner.os }}" = "Windows" ]; then
-            7z a -tzip "${OUT}/bundletrace-${TAG}-${{ matrix.target }}.zip" "$BIN" LICENSE README.md
+            STAGE="$(mktemp -d)"
+            cp "$BIN" LICENSE README.md "$STAGE/"
+            ARCHIVE="${OUT}/bundletrace-${TAG}-${{ matrix.target }}.zip"
+            (cd "$STAGE" && 7z a -tzip "$ARCHIVE" "bundletrace${{ matrix.ext }}" LICENSE README.md)
+            rm -rf "$STAGE"
+            7z l "$ARCHIVE" | grep -E "[[:space:]]bundletrace${{ matrix.ext }}$"
           else
-            tar -czf "${OUT}/bundletrace-${TAG}-${{ matrix.target }}.tar.gz" -C "target/${{ matrix.target }}/release" "bundletrace${{ matrix.ext }}" -C "${GITHUB_WORKSPACE}" LICENSE README.md
+            ARCHIVE="${OUT}/bundletrace-${TAG}-${{ matrix.target }}.tar.gz"
+            tar -czf "$ARCHIVE" -C "target/${{ matrix.target }}/release" "bundletrace${{ matrix.ext }}" -C "${GITHUB_WORKSPACE}" LICENSE README.md
+            tar -tzf "$ARCHIVE" | grep -E "^bundletrace${{ matrix.ext }}$"
           fi
       - uses: actions/upload-artifact@v4
         with:

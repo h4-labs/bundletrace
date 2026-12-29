@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.0] - 2026-12-29
+
+- **Windows Release Archive Layout & npm Launcher Hardening (`.github/workflows/release.yml`, `npm/cli.js`):**
+  - Staged Windows release zip contents flat at archive root (fixing `target/x86_64-pc-windows-msvc/release/bundletrace.exe` nesting present in `v0.13.0` archives) and added archive-layout verification for both `.zip` and `.tar.gz` artifacts.
+  - Added legacy nested-path promotion (`resolveExtractedBinary`) and post-extraction existence checks in `npm/cli.js`, plus HTTP request timeouts, partial-download cleanup, `SHA256SUMS.txt` cleanup in `finally`, and offline tests in `npm/cli.test.js`.
+  - First release built with `aarch64-apple-darwin` in `release.yml` alongside `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`.
+- **URL Redaction & Modern Secret Coverage (`bt-core::redact`):**
+  - Redacted secret keys/values inside URL fragments (`#access_token=...`, raw token fragments) without altering query-key extraction.
+  - Masked embedded userinfo in malformed URLs that fail `url::Url::parse` and flagged `had_userinfo = true`.
+  - Extended `SECRET_SPECS` to cover OpenAI `sk-svcacct-`/`sk-admin-`, Groq `gsk_`, Perplexity `pplx-`, xAI `xai-`, PyPI `pypi-AgEI...`, DigitalOcean `dop_v1_`, Linear `lin_api_`, age `AGE-SECRET-KEY-1...`, and Databricks `dapi...` tokens.
+- **Archive Zip-Bomb Guard (`bt-ingest::crx`):**
+  - Added defense-in-depth post-inflate enforcement of `max_zip_compression_ratio` and `max_total_bytes` against actual inflated byte length (`buf.len()`) alongside `zip` header validation, with regression tests covering genuine high-ratio and spoofed-size entries.
+
 ## [0.13.0] - 2026-12-27
 
 - **Lockfile Integrity, Provenance & Config Hygiene (`bt-ingest::manifest`):**

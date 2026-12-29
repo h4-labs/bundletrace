@@ -135,8 +135,16 @@ const SECRET_SPECS: &[(&str, &str)] = &[
     ("github-pat", r"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
     (
         "openai-or-anthropic-key",
-        r"\bsk-(?:(?:proj|ant)-[A-Za-z0-9_-]{32,}|[A-Za-z0-9]{40,})\b",
+        r"\bsk-(?:(?:proj|ant|svcacct|admin)-[A-Za-z0-9_-]{32,}|[A-Za-z0-9]{40,})\b",
     ),
+    ("groq-api-key", r"\bgsk_[A-Za-z0-9]{40,}\b"),
+    ("perplexity-api-key", r"\bpplx-[A-Za-z0-9]{40,}\b"),
+    ("xai-api-key", r"\bxai-[A-Za-z0-9]{40,}\b"),
+    ("pypi-token", r"\bpypi-AgEI[A-Za-z0-9_-]{50,}\b"),
+    ("digitalocean-token", r"\bdop_v1_[0-9a-f]{64}\b"),
+    ("linear-api-key", r"\blin_api_[A-Za-z0-9]{40}\b"),
+    ("age-secret-key", r"\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b"),
+    ("databricks-token", r"\bdapi[0-9a-f]{32}(?:-\d)?\b"),
     ("slack-token", r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
     ("stripe-live-key", r"\b(?:sk|rk)_live_[0-9A-Za-z]{16,}\b"),
     ("google-api-key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
@@ -199,10 +207,22 @@ pub fn scrub_text(s: &str) -> String {
     out
 }
 
-/// Redact userinfo and secret query parameter values from a URL while returning query keys.
+/// Redact userinfo, secret query parameter values, and secret fragment values from a URL
+/// while returning query keys.
 pub fn redact_url(raw: &str) -> (String, Vec<String>, bool) {
+    static FALLBACK_USERINFO_RE: OnceLock<Regex> = OnceLock::new();
     let Ok(mut parsed) = Url::parse(raw) else {
-        return (scrub_text(raw), Vec::new(), false);
+        let ui_re = FALLBACK_USERINFO_RE.get_or_init(|| {
+            Regex::new(r"([A-Za-z][A-Za-z0-9+.-]*://)([^/\s?#@]+)@").expect("regex")
+        });
+        let mut had_userinfo = false;
+        let masked = ui_re
+            .replace_all(raw, |caps: &regex::Captures<'_>| {
+                had_userinfo = true;
+                format!("{}redacted@", &caps[1])
+            })
+            .into_owned();
+        return (scrub_text(&masked), Vec::new(), had_userinfo);
     };
     let mut had_userinfo = false;
     if !parsed.username().is_empty() || parsed.password().is_some() {
@@ -226,6 +246,22 @@ pub fn redact_url(raw: &str) -> (String, Vec<String>, bool) {
     if !pairs.is_empty() {
         parsed.query_pairs_mut().clear().extend_pairs(pairs);
     }
+    if let Some(frag) = parsed.fragment().map(str::to_string) {
+        let new_frag = if frag.contains('=') {
+            let mut ser = url::form_urlencoded::Serializer::new(String::new());
+            for (k, v) in url::form_urlencoded::parse(frag.as_bytes()) {
+                if is_secret_key(&k) || detect_secret(&v).is_some() {
+                    ser.append_pair(&k, "REDACTED");
+                } else {
+                    ser.append_pair(&k, &v);
+                }
+            }
+            ser.finish()
+        } else {
+            scrub_text(&frag)
+        };
+        parsed.set_fragment(Some(&new_frag));
+    }
     (parsed.to_string(), keys, had_userinfo)
 }
 
@@ -248,6 +284,30 @@ mod tests {
             detect_secret(&fake_sk).unwrap().kind,
             "openai-or-anthropic-key"
         );
+        let fake_svc = ["sk-svcacct-", &"B".repeat(36)].concat();
+        assert_eq!(
+            detect_secret(&fake_svc).unwrap().kind,
+            "openai-or-anthropic-key"
+        );
+        let fake_groq = ["gsk_", &"C".repeat(44)].concat();
+        assert_eq!(detect_secret(&fake_groq).unwrap().kind, "groq-api-key");
+        let fake_pplx = ["pplx-", &"D".repeat(44)].concat();
+        assert_eq!(
+            detect_secret(&fake_pplx).unwrap().kind,
+            "perplexity-api-key"
+        );
+        let fake_xai = ["xai-", &"E".repeat(44)].concat();
+        assert_eq!(detect_secret(&fake_xai).unwrap().kind, "xai-api-key");
+        let fake_pypi = ["pypi-AgEI", &"F".repeat(54)].concat();
+        assert_eq!(detect_secret(&fake_pypi).unwrap().kind, "pypi-token");
+        let fake_do = ["dop_v1_", &"a".repeat(64)].concat();
+        assert_eq!(detect_secret(&fake_do).unwrap().kind, "digitalocean-token");
+        let fake_lin = ["lin_api_", &"G".repeat(40)].concat();
+        assert_eq!(detect_secret(&fake_lin).unwrap().kind, "linear-api-key");
+        let fake_age = ["AGE-SECRET-KEY-1", &"H".repeat(58)].concat();
+        assert_eq!(detect_secret(&fake_age).unwrap().kind, "age-secret-key");
+        let fake_dapi = ["dapi", &"0123456789abcdef".repeat(2)].concat();
+        assert_eq!(detect_secret(&fake_dapi).unwrap().kind, "databricks-token");
     }
 
     #[test]
@@ -259,6 +319,28 @@ mod tests {
         assert!(!clean.contains("supersecretvalue"));
         assert!(clean.contains("page=2"));
         assert_eq!(keys, vec!["token", "page"]);
+    }
+
+    #[test]
+    fn redacts_url_fragment_secrets_and_invalid_url_userinfo() {
+        let frag_url = "https://app.example.com/cb#access_token=tok_secret_value&state=ok";
+        let (clean, keys, userinfo) = redact_url(frag_url);
+        assert!(!userinfo);
+        assert!(keys.is_empty());
+        assert!(!clean.contains("tok_secret_value"), "clean={clean}");
+        assert!(clean.contains("state=ok"), "clean={clean}");
+        assert!(clean.contains("access_token=REDACTED"), "clean={clean}");
+
+        let fake_gh = ["ghp_", &"9".repeat(36)].concat();
+        let raw_frag = format!("https://app.example.com/cb#{fake_gh}");
+        let (clean_raw, _, _) = redact_url(&raw_frag);
+        assert!(!clean_raw.contains(&fake_gh), "clean_raw={clean_raw}");
+
+        let bad_url = "https://alice:hunter2@bad[host]/v1/ping";
+        let (clean_bad, _, bad_ui) = redact_url(bad_url);
+        assert!(bad_ui);
+        assert!(!clean_bad.contains("hunter2"), "clean_bad={clean_bad}");
+        assert!(clean_bad.contains("redacted@"), "clean_bad={clean_bad}");
     }
 
     #[test]

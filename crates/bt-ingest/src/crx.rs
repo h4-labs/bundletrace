@@ -135,7 +135,21 @@ pub fn read_zip_or_crx_bytes(
             ));
             continue;
         }
-        total_bytes = total_bytes.saturating_add(buf.len() as u64);
+        let actual_len = buf.len() as u64;
+        if actual_len > 1024 * 1024 && actual_len / compressed > limits.max_zip_compression_ratio {
+            out.skipped += 1;
+            out.warnings.push(format!(
+                "skipped high compression-ratio entry after inflate: {rel}"
+            ));
+            continue;
+        }
+        if total_bytes.saturating_add(actual_len) > limits.max_total_bytes {
+            out.truncated = true;
+            out.warnings
+                .push("archive max_total_bytes limit reached".to_string());
+            break;
+        }
+        total_bytes = total_bytes.saturating_add(actual_len);
         out.entries.push(AsarEntry {
             path: rel,
             bytes: buf,
@@ -175,6 +189,57 @@ mod tests {
         let res = read_zip_or_crx_bytes(&crx, &ScanLimits::default()).unwrap();
         assert_eq!(res.entries.len(), 2);
         assert!(strip_crx_header(b"Cr24\x03\x00\x00\x00\xff\xff\xff\xff").is_err());
+    }
+
+    #[test]
+    fn rejects_high_compression_ratio_entry_even_if_header_lies() {
+        let mut zip_buf = Vec::new();
+        let payload = vec![b' '; 2 * 1024 * 1024];
+        {
+            let mut w = zip::ZipWriter::new(Cursor::new(&mut zip_buf));
+            w.start_file("bomb.js", SimpleFileOptions::default())
+                .unwrap();
+            w.write_all(&payload).unwrap();
+            w.finish().unwrap();
+        }
+        // First verify genuine high-ratio entry triggers the ratio warning.
+        let ratio_res = read_zip_or_crx_bytes(&zip_buf, &ScanLimits::default()).unwrap();
+        assert!(ratio_res.entries.is_empty());
+        assert_eq!(ratio_res.skipped, 1);
+        assert!(
+            ratio_res
+                .warnings
+                .iter()
+                .any(|w| w.contains("high compression-ratio")),
+            "warnings={:?}",
+            ratio_res.warnings
+        );
+
+        // Next spoof uncompressed_size in both local file header and central directory to 100 bytes;
+        // zip header validation and/or post-inflate ratio guard must still reject it.
+        let fake_size = 100u32.to_le_bytes();
+        let mut i = 0;
+        while i + 30 <= zip_buf.len() {
+            if &zip_buf[i..i + 4] == b"PK\x03\x04" {
+                zip_buf[i + 22..i + 26].copy_from_slice(&fake_size);
+                i += 30;
+            } else if &zip_buf[i..i + 4] == b"PK\x01\x02" && i + 46 <= zip_buf.len() {
+                zip_buf[i + 24..i + 28].copy_from_slice(&fake_size);
+                i += 46;
+            } else {
+                i += 1;
+            }
+        }
+        let res = read_zip_or_crx_bytes(&zip_buf, &ScanLimits::default()).unwrap();
+        assert!(res.entries.is_empty(), "expected bomb.js to be skipped");
+        assert_eq!(res.skipped, 1);
+        assert!(
+            res.warnings
+                .iter()
+                .any(|w| w.contains("high compression-ratio") || w.contains("failed to read entry")),
+            "warnings={:?}",
+            res.warnings
+        );
     }
 
     proptest! {
