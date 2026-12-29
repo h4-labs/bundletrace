@@ -1,6 +1,6 @@
 # Public OSS Electron `app.asar` Corpus (`2026-12-26`, `n=22`)
 
-Offline read-only scan executed with `bundletrace 0.5.0 --release` (`oxc-0.164.0`, zero binary execution, zero network calls during scanning) across `resources/app.asar` extracted from **22 official public OSS Electron release archives** (`.zip`, `.tar.gz`, `.tar.bz2`, `.deb` via `dpkg-deb --fsys-tarfile`, and `.AppImage` via `7z`). One target (`minbrowser/min@v1.35.8`) did not ship a standalone `resources/app.asar` in the selected `.deb`.
+Offline read-only scan executed with `bundletrace 0.7.0 --release` (`oxc-0.164.0`, initial sweep `v0.5.0`, zero binary execution, zero network calls during scanning) across `resources/app.asar` extracted from **22 official public OSS Electron release archives** (`.zip`, `.tar.gz`, `.tar.bz2`, `.deb` via `dpkg-deb --fsys-tarfile`, and `.AppImage` via `7z`). One target (`minbrowser/min@v1.35.8`) did not ship a standalone `resources/app.asar` in the selected `.deb`.
 
 - **Data files:** [`electron_asar_corpus_2026-12.json`](electron_asar_corpus_2026-12.json) · [`electron-2layer-matrix-2026-12.md`](electron-2layer-matrix-2026-12.md) · [Interactive Explorer](https://h4-labs.github.io/bundletrace/)
 - **Reproduce:**

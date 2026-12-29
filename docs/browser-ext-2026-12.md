@@ -1,5 +1,7 @@
 # Public OSS Browser Extension Corpus (`2026-12-25`, `n=8`)
 
+> **Historical snapshot (`v0.3.0`):** Metrics below preserve the original `2026-12-25` run. For the later unified `n=113` `v0.7.0` sweep (`0.33 s` on this `n=8` set), see [`README.md`](../README.md#empirical-corpora-n113-total-across-4-ecosystems-2026-12-26).
+
 Offline read-only scan executed with `bundletrace 0.3.0 --release` (`oxc-0.164.0`, zero network calls during scanning, zero execution) across **8 official public OSS browser extensions** (`.zip` releases, MV2/MV3). Two targets (`EFForg/privacybadger`, `bitwarden/clients` latest desktop release) did not include a standalone extension asset in that release.
 
 - **Data file:** [`browser_ext_corpus_2026-12.json`](browser_ext_corpus_2026-12.json)
