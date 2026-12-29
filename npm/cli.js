@@ -11,15 +11,15 @@ const path = require("node:path");
 const pkg = require("./package.json");
 const VERSION = process.env.BUNDLETRACE_VERSION || `v${pkg.version}`;
 
-function platformInfo() {
-  const key = `${process.platform}-${process.arch}`;
+function platformInfo(platform = process.platform, arch = process.arch) {
+  const key = `${platform}-${arch}`;
   switch (key) {
     case "linux-x64":
       return { triple: "x86_64-unknown-linux-gnu", ext: "", archive: "tar.gz" };
     case "darwin-arm64":
       return { triple: "aarch64-apple-darwin", ext: "", archive: "tar.gz" };
     case "darwin-x64":
-      return { triple: "x86_64-apple-darwin", ext: "", archive: "tar.gz" };
+      throw new Error("No prebuilt binary is published for darwin-x64; install from source via 'brew install h4-labs/tap/bundletrace' or cargo, or set BUNDLETRACE_BIN.");
     case "win32-x64":
       return { triple: "x86_64-pc-windows-msvc", ext: ".exe", archive: "zip" };
     default:
@@ -27,19 +27,32 @@ function platformInfo() {
   }
 }
 
-function download(url, dest) {
+function download(rawUrl, dest, redirectsLeft = 5) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, (res) => {
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return reject(new Error(`Invalid download URL: ${rawUrl}`));
+    }
+    if (parsed.protocol !== "https:") {
+      return reject(new Error(`Refusing non-HTTPS download URL: ${rawUrl}`));
+    }
+    const req = https.get(parsed, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
-        return download(res.headers.location, dest).then(resolve, reject);
+        if (redirectsLeft <= 0) {
+          return reject(new Error(`Too many redirects fetching ${rawUrl}`));
+        }
+        const nextUrl = new URL(res.headers.location, parsed).toString();
+        return download(nextUrl, dest, redirectsLeft - 1).then(resolve, reject);
       }
       if (res.statusCode !== 200) {
         res.resume();
         const hint = res.statusCode === 404
           ? " (no prebuilt binary for this release/platform; install via 'brew install h4-labs/tap/bundletrace' or cargo)"
           : "";
-        return reject(new Error(`HTTP ${res.statusCode} fetching ${url}${hint}`));
+        return reject(new Error(`HTTP ${res.statusCode} fetching ${rawUrl}${hint}`));
       }
       const out = fs.createWriteStream(dest);
       res.pipe(out);
@@ -57,7 +70,13 @@ function sha256File(filePath) {
 }
 
 function verifyChecksum(sumsText, asset, archivePath) {
-  const line = sumsText.split(/\r?\n/).find((l) => l.trim().endsWith(asset));
+  const line = sumsText.split(/\r?\n/).find((l) => {
+    const trimmed = l.trim();
+    if (!trimmed) return false;
+    const parts = trimmed.split(/\s+/);
+    if (parts.length < 2) return false;
+    return parts[1].replace(/^\*/, "") === asset;
+  });
   if (!line) throw new Error(`Missing checksum entry for ${asset}`);
   const expected = line.trim().split(/\s+/)[0].toLowerCase();
   const actual = sha256File(archivePath).toLowerCase();
@@ -121,5 +140,5 @@ if (require.main === module) {
       process.exit(2);
     });
 } else {
-  module.exports = { platformInfo, sha256File, verifyChecksum, ensureBinary };
+  module.exports = { platformInfo, download, sha256File, verifyChecksum, ensureBinary };
 }

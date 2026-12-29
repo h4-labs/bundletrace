@@ -7,7 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 
-const { platformInfo, sha256File, verifyChecksum, ensureBinary } = require("./cli.js");
+const { platformInfo, download, sha256File, verifyChecksum, ensureBinary } = require("./cli.js");
 
 test("platformInfo matches current host runtime", () => {
   const info = platformInfo();
@@ -27,6 +27,25 @@ test("verifyChecksum accepts exact SHA-256 and rejects mismatch or missing entry
 
     assert.throws(() => verifyChecksum(`${"0".repeat(64)}  ${asset}\n`, asset, f), /Checksum mismatch/);
     assert.throws(() => verifyChecksum(`${digest}  other-file.tar.gz\n`, asset, f), /Missing checksum entry/);
+    assert.throws(() => verifyChecksum(`${digest}  evil-${asset}\n`, asset, f), /Missing checksum entry/);
+    assert.equal(verifyChecksum(`${digest} *${asset}\n`, asset, f), digest);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("platformInfo rejects darwin-x64 upfront with source install guidance", () => {
+  assert.throws(() => platformInfo("darwin", "x64"), /brew install h4-labs\/tap\/bundletrace/);
+  assert.equal(platformInfo("darwin", "arm64").triple, "aarch64-apple-darwin");
+});
+
+test("download refuses non-HTTPS URLs", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bt-npm-dl-"));
+  try {
+    await assert.rejects(
+      () => download("http://example.com/archive.tar.gz", path.join(dir, "out.tar.gz")),
+      /Refusing non-HTTPS download URL/
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
