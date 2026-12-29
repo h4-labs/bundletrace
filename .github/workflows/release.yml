@@ -19,9 +19,6 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             ext: ""
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            ext: ""
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             ext: ".exe"
@@ -82,3 +79,37 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+
+  build-macos:
+    needs: [publish]
+    runs-on: macos-latest
+    continue-on-error: true
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: aarch64-apple-darwin
+      - run: cargo build --release --locked --bin bundletrace --target aarch64-apple-darwin
+      - name: Package and upload macOS arm64 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          OUT="$(pwd)/dist"
+          mkdir -p "$OUT"
+          ARCHIVE="${OUT}/bundletrace-${TAG}-aarch64-apple-darwin.tar.gz"
+          tar -czf "$ARCHIVE" -C "target/aarch64-apple-darwin/release" bundletrace -C "${GITHUB_WORKSPACE}" LICENSE README.md
+          tar -tzf "$ARCHIVE" | grep -E "^bundletrace$"
+          gh release download "$TAG" -p SHA256SUMS.txt -D "$OUT"
+          (cd "$OUT" && grep -v "aarch64-apple-darwin" SHA256SUMS.txt > SHA256SUMS.new || true)
+          (cd "$OUT" && shasum -a 256 "bundletrace-${TAG}-aarch64-apple-darwin.tar.gz" >> SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS.txt)
+          gh release upload "$TAG" "$ARCHIVE" "${OUT}/SHA256SUMS.txt" --clobber
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/bundletrace-*-aarch64-apple-darwin.tar.gz"

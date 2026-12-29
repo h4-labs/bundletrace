@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.1] - 2026-12-29
+
+- **Release Pipeline Resilience (`.github/workflows/release.yml`):**
+  - Decoupled `build-macos` (`aarch64-apple-darwin`) into a non-blocking post-publish job (`needs: [publish]`, `continue-on-error: true`, `timeout-minutes: 25`) that attaches the macOS tarball and updates `SHA256SUMS.txt` when GitHub's macOS ARM64 runner pool is available, preventing runner capacity outages from blocking Linux and Windows releases.
+
 ## [0.14.0] - 2026-12-29
 
 - **Windows Release Archive Layout & npm Launcher Hardening (`.github/workflows/release.yml`, `npm/cli.js`):**
