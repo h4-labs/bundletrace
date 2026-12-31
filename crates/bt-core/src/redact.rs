@@ -345,10 +345,7 @@ mod tests {
         let fake_ntn = ["ntn_", &"a1B2c3D4e5".repeat(4), "12"].concat();
         assert_eq!(detect_secret(&fake_ntn).unwrap().kind, "notion-token");
         let fake_r8 = ["r8_", "a1B2c3D4e5F6g7H8", "i9J0k1L2m3N4o5P6"].concat();
-        assert_eq!(
-            detect_secret(&fake_r8).unwrap().kind,
-            "replicate-api-token"
-        );
+        assert_eq!(detect_secret(&fake_r8).unwrap().kind, "replicate-api-token");
         let fake_pcsk = ["pcsk_", "a1B2c3D4e5F6g7H8i9J0k1L2", "m3N4o5P6q7R8s9T0u1"].concat();
         assert_eq!(detect_secret(&fake_pcsk).unwrap().kind, "pinecone-api-key");
         let fake_tvly = ["tvly-", "a1B2c3D4e5F6g7", "H8i9J0k1L2m3"].concat();

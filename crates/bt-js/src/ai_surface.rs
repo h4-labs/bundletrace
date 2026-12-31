@@ -140,7 +140,9 @@ mod tests {
         const cimd = "https://client.example/client-metadata.json";
         "#;
         let mhits = scan_ai_and_mcp_surface(mcp26, "mcp.js");
-        assert!(mhits.iter().any(|f| f.snippet == "/.well-known/oauth-authorization-server"));
+        assert!(mhits
+            .iter()
+            .any(|f| f.snippet == "/.well-known/oauth-authorization-server"));
         assert!(mhits.iter().any(|f| f.snippet == "MCP-Protocol-Version"));
         assert!(mhits.iter().any(|f| f.snippet == "client-metadata.json"));
     }
