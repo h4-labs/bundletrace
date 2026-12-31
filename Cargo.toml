@@ -11,7 +11,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.15.0"
+version = "0.16.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/h4-labs/bundletrace"
@@ -44,12 +44,12 @@ url = "2.5.9"
 walkdir = "3.1.1"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
-bt-core = { version = "0.15.0", path = "crates/bt-core" }
-bt-ingest = { version = "0.15.0", path = "crates/bt-ingest" }
-bt-js = { version = "0.15.0", path = "crates/bt-js" }
-bt-har = { version = "0.15.0", path = "crates/bt-har" }
-bt-diff = { version = "0.15.0", path = "crates/bt-diff" }
-bt-emit = { version = "0.15.0", path = "crates/bt-emit" }
+bt-core = { version = "0.16.0", path = "crates/bt-core" }
+bt-ingest = { version = "0.16.0", path = "crates/bt-ingest" }
+bt-js = { version = "0.16.0", path = "crates/bt-js" }
+bt-har = { version = "0.16.0", path = "crates/bt-har" }
+bt-diff = { version = "0.16.0", path = "crates/bt-diff" }
+bt-emit = { version = "0.16.0", path = "crates/bt-emit" }
 
 [profile.release]
 opt-level = 3

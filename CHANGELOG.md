@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0] - 2026-12-31
+
+### Added
+- Five verified offline JS/Electron/npm advisories in `bt-js` (`CVE-2025-29927` Next.js middleware auth bypass, `CVE-2025-30208` Vite `@fs` arbitrary file read, `CVE-2025-7783` `form-data` predictable `Math.random()` multipart boundary, `CVE-2025-5889` `brace-expansion` ReDoS, and `CVE-2025-58754` `axios` unbounded `data:` URI DoS) with boundary tests covering vulnerable and patched versions.
+
+### Changed
+- Bumped workspace crates, `action.yml`, `npm/package.json`, and `README.md` to `0.16.0`.
+
 ## [0.15.0] - 2026-12-31
 
 - **Modern Platform & AI Token Redaction (`bt-core::redact`):**

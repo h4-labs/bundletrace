@@ -1,6 +1,6 @@
 {
   "name": "bundletrace",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Offline deterministic Rust analyzer for JS bundles, Electron ASAR, VSIX/CRX extensions, and passive HAR captures",
   "license": "Apache-2.0",
   "repository": {

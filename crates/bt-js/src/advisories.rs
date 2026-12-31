@@ -404,6 +404,127 @@ pub fn assess_advisories_with_vex(
                 Severity::Medium,
             );
         }
+
+        // CVE-2025-29927 — Next.js middleware authorization bypass (x-middleware-subrequest)
+        if name == "next" {
+            let fixed = if ((11, 1, 4)..(12, 3, 5)).contains(&v) {
+                Some("12.3.5")
+            } else if ((13, 0, 0)..(13, 5, 9)).contains(&v) {
+                Some("13.5.9")
+            } else if ((14, 0, 0)..(14, 2, 25)).contains(&v) {
+                Some("14.2.25")
+            } else if ((15, 0, 0)..(15, 2, 3)).contains(&v) {
+                Some("15.2.3")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_hit(
+                    c,
+                    "CVE-2025-29927",
+                    "CWE-287",
+                    fix,
+                    "Next.js Middleware authorization bypass via forged x-middleware-subrequest header.",
+                    Severity::Critical,
+                );
+            }
+        }
+
+        // CVE-2025-30208 — Vite dev server @fs arbitrary file read bypass
+        if name == "vite" {
+            let fixed = if v < (4, 5, 10) {
+                Some("4.5.10")
+            } else if ((5, 0, 0)..(5, 4, 15)).contains(&v) {
+                Some("5.4.15")
+            } else if ((6, 0, 0)..(6, 0, 12)).contains(&v) {
+                Some("6.0.12")
+            } else if ((6, 1, 0)..(6, 1, 2)).contains(&v) {
+                Some("6.1.2")
+            } else if ((6, 2, 0)..(6, 2, 3)).contains(&v) {
+                Some("6.2.3")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_hit(
+                    c,
+                    "CVE-2025-30208",
+                    "CWE-22",
+                    fix,
+                    "Vite dev server @fs access-control bypass allowing arbitrary file read via trailing query strings.",
+                    Severity::High,
+                );
+            }
+        }
+
+        // CVE-2025-7783 — form-data predictable Math.random() multipart boundary
+        if name == "form-data" {
+            let fixed = if v < (2, 5, 4) {
+                Some("2.5.4")
+            } else if ((3, 0, 0)..(3, 0, 4)).contains(&v) {
+                Some("3.0.4")
+            } else if ((4, 0, 0)..(4, 0, 4)).contains(&v) {
+                Some("4.0.4")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_hit(
+                    c,
+                    "CVE-2025-7783",
+                    "CWE-330",
+                    fix,
+                    "form-data uses Math.random() for multipart boundaries, enabling HTTP parameter pollution.",
+                    Severity::Critical,
+                );
+            }
+        }
+
+        // CVE-2025-5889 — brace-expansion ReDoS
+        if name == "brace-expansion" {
+            let fixed = if v < (1, 1, 12) {
+                Some("1.1.12")
+            } else if ((2, 0, 0)..(2, 0, 2)).contains(&v) {
+                Some("2.0.2")
+            } else if ((3, 0, 0)..(3, 0, 1)).contains(&v) {
+                Some("3.0.1")
+            } else if ((4, 0, 0)..(4, 0, 1)).contains(&v) {
+                Some("4.0.1")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_hit(
+                    c,
+                    "CVE-2025-5889",
+                    "CWE-1333",
+                    fix,
+                    "brace-expansion regular expression denial of service (ReDoS).",
+                    Severity::High,
+                );
+            }
+        }
+
+        // CVE-2025-58754 — axios unbounded data: URI memory exhaustion DoS
+        if name == "axios" {
+            let fixed = if ((0, 28, 0)..(0, 30, 2)).contains(&v) {
+                Some("0.30.2")
+            } else if ((1, 0, 0)..(1, 12, 0)).contains(&v) {
+                Some("1.12.0")
+            } else {
+                None
+            };
+            if let Some(fix) = fixed {
+                push_hit(
+                    c,
+                    "CVE-2025-58754",
+                    "CWE-400",
+                    fix,
+                    "axios Node.js HTTP adapter decodes data: URIs without enforcing maxContentLength.",
+                    Severity::High,
+                );
+            }
+        }
     }
 
     (out, vex_out)
@@ -605,8 +726,9 @@ mod tests {
         ];
         let (hits, vex) = assess_advisories_with_vex(&comps, &BTreeSet::new(), false, true);
         let titles: Vec<&str> = hits.iter().map(|h| h.title.as_str()).collect();
-        assert_eq!(hits.len(), 15, "titles={titles:?}");
-        assert_eq!(vex.len(), 15);
+        // Includes 15 original hits + CVE-2025-29927 (next@14.2.15) + CVE-2025-58754 (axios@1.7.3/1.8.1/1.8.2/0.29.0/0.30.0)
+        assert_eq!(hits.len(), 21, "titles={titles:?}");
+        assert_eq!(vex.len(), 21);
         let lodash_vex = vex.iter().find(|v| v.vuln_id == "CVE-2021-23337").unwrap();
         assert_eq!(lodash_vex.status, VexStatus::NotAffected);
         assert_eq!(
@@ -664,5 +786,56 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(vex.len(), 1);
         assert_eq!(vex[0].vuln_id, "GHSA-test-0001-0002");
+    }
+
+    #[test]
+    fn flags_2025_js_advisories_and_passes_fixed_versions() {
+        let comps = vec![
+            comp("next", "12.3.4", "lockfile"),
+            comp("next", "12.3.5", "lockfile"),
+            comp("next", "13.5.8", "lockfile"),
+            comp("next", "13.5.9", "lockfile"),
+            comp("next", "14.2.24", "lockfile"),
+            comp("next", "14.2.25", "lockfile"),
+            comp("next", "15.2.2", "lockfile"),
+            comp("next", "15.2.3", "lockfile"),
+            comp("vite", "4.5.9", "lockfile"),
+            comp("vite", "4.5.10", "lockfile"),
+            comp("vite", "5.4.14", "lockfile"),
+            comp("vite", "5.4.15", "lockfile"),
+            comp("vite", "6.0.11", "lockfile"),
+            comp("vite", "6.0.12", "lockfile"),
+            comp("vite", "6.1.1", "lockfile"),
+            comp("vite", "6.1.2", "lockfile"),
+            comp("vite", "6.2.2", "lockfile"),
+            comp("vite", "6.2.3", "lockfile"),
+            comp("form-data", "2.5.3", "lockfile"),
+            comp("form-data", "2.5.4", "lockfile"),
+            comp("form-data", "3.0.3", "lockfile"),
+            comp("form-data", "3.0.4", "lockfile"),
+            comp("form-data", "4.0.3", "lockfile"),
+            comp("form-data", "4.0.4", "lockfile"),
+            comp("brace-expansion", "1.1.11", "lockfile"),
+            comp("brace-expansion", "1.1.12", "lockfile"),
+            comp("brace-expansion", "2.0.1", "lockfile"),
+            comp("brace-expansion", "2.0.2", "lockfile"),
+            comp("brace-expansion", "3.0.0", "lockfile"),
+            comp("brace-expansion", "3.0.1", "lockfile"),
+            comp("brace-expansion", "4.0.0", "lockfile"),
+            comp("brace-expansion", "4.0.1", "lockfile"),
+            comp("axios", "0.30.1", "lockfile"),
+            comp("axios", "0.30.2", "lockfile"),
+            comp("axios", "1.11.0", "lockfile"),
+            comp("axios", "1.12.0", "lockfile"),
+        ];
+        let (hits, vex) = assess_advisories_with_vex(&comps, &BTreeSet::new(), false, true);
+        let cves: Vec<&str> = vex.iter().map(|v| v.vuln_id.as_str()).collect();
+        // next 15.2.2 hits both CVE-2025-29927 and CVE-2025-66478 (and 15.2.3 hits CVE-2025-66478)
+        assert_eq!(cves.iter().filter(|&&c| c == "CVE-2025-29927").count(), 4);
+        assert_eq!(cves.iter().filter(|&&c| c == "CVE-2025-30208").count(), 5);
+        assert_eq!(cves.iter().filter(|&&c| c == "CVE-2025-7783").count(), 3);
+        assert_eq!(cves.iter().filter(|&&c| c == "CVE-2025-5889").count(), 4);
+        assert_eq!(cves.iter().filter(|&&c| c == "CVE-2025-58754").count(), 2);
+        assert_eq!(hits.len(), vex.len());
     }
 }
