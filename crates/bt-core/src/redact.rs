@@ -88,6 +88,8 @@ pub fn is_secret_key(name: &str) -> bool {
             | "jwt"
             | "bearer"
             | "x-api-secret"
+            | "client_assertion"
+            | "x-amz-credential"
     ) || lower.contains("token")
         || lower.contains("secret")
         || lower.contains("password")
@@ -145,6 +147,16 @@ const SECRET_SPECS: &[(&str, &str)] = &[
     ("linear-api-key", r"\blin_api_[A-Za-z0-9]{40}\b"),
     ("age-secret-key", r"\bAGE-SECRET-KEY-1[0-9A-Z]{58}\b"),
     ("databricks-token", r"\bdapi[0-9a-f]{32}(?:-\d)?\b"),
+    ("cloudflare-account-token", r"\bcfat_[A-Za-z0-9_-]{30,}\b"),
+    ("cloudflare-user-token", r"\bcfut_[A-Za-z0-9_-]{30,}\b"),
+    ("supabase-access-token", r"\bsbp_[0-9a-f]{40}\b"),
+    ("supabase-secret-key", r"\bsb_secret_[A-Za-z0-9_-]{24,}\b"),
+    ("vercel-token", r"\bvcp_[A-Za-z0-9]{24,}\b"),
+    ("notion-token", r"\bntn_[0-9A-Za-z]{40,}\b"),
+    ("replicate-api-token", r"\br8_[A-Za-z0-9]{30,}\b"),
+    ("pinecone-api-key", r"\bpcsk_[A-Za-z0-9_-]{40,}\b"),
+    ("tavily-api-key", r"\btvly-[A-Za-z0-9_-]{24,}\b"),
+    ("grafana-service-token", r"\bglsa_[A-Za-z0-9_]{32,}\b"),
     ("slack-token", r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b"),
     ("stripe-live-key", r"\b(?:sk|rk)_live_[0-9A-Za-z]{16,}\b"),
     ("google-api-key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
@@ -308,6 +320,46 @@ mod tests {
         assert_eq!(detect_secret(&fake_age).unwrap().kind, "age-secret-key");
         let fake_dapi = ["dapi", &"0123456789abcdef".repeat(2)].concat();
         assert_eq!(detect_secret(&fake_dapi).unwrap().kind, "databricks-token");
+        let fake_cfat = ["cfat_", "a1B2c3D4e5F6g7H8", "i9J0k1L2m3N4o5P6"].concat();
+        assert_eq!(
+            detect_secret(&fake_cfat).unwrap().kind,
+            "cloudflare-account-token"
+        );
+        let fake_cfut = ["cfut_", "z9Y8x7W6v5U4t3S2", "r1Q0p9O8n7M6l5K4"].concat();
+        assert_eq!(
+            detect_secret(&fake_cfut).unwrap().kind,
+            "cloudflare-user-token"
+        );
+        let fake_sbp = ["sbp_", &"0123456789abcdef".repeat(2), "01234567"].concat();
+        assert_eq!(
+            detect_secret(&fake_sbp).unwrap().kind,
+            "supabase-access-token"
+        );
+        let fake_sbs = ["sb_secret_", "a1B2c3D4e5F6g7", "H8i9J0k1L2m3"].concat();
+        assert_eq!(
+            detect_secret(&fake_sbs).unwrap().kind,
+            "supabase-secret-key"
+        );
+        let fake_vcp = ["vcp_", "a1B2c3D4e5F6g7", "H8i9J0k1L2m3N4"].concat();
+        assert_eq!(detect_secret(&fake_vcp).unwrap().kind, "vercel-token");
+        let fake_ntn = ["ntn_", &"a1B2c3D4e5".repeat(4), "12"].concat();
+        assert_eq!(detect_secret(&fake_ntn).unwrap().kind, "notion-token");
+        let fake_r8 = ["r8_", "a1B2c3D4e5F6g7H8", "i9J0k1L2m3N4o5P6"].concat();
+        assert_eq!(
+            detect_secret(&fake_r8).unwrap().kind,
+            "replicate-api-token"
+        );
+        let fake_pcsk = ["pcsk_", "a1B2c3D4e5F6g7H8i9J0k1L2", "m3N4o5P6q7R8s9T0u1"].concat();
+        assert_eq!(detect_secret(&fake_pcsk).unwrap().kind, "pinecone-api-key");
+        let fake_tvly = ["tvly-", "a1B2c3D4e5F6g7", "H8i9J0k1L2m3"].concat();
+        assert_eq!(detect_secret(&fake_tvly).unwrap().kind, "tavily-api-key");
+        let fake_glsa = ["glsa_", "a1B2c3D4e5F6g7H8", "i9J0k1L2m3N4o5P6q7"].concat();
+        assert_eq!(
+            detect_secret(&fake_glsa).unwrap().kind,
+            "grafana-service-token"
+        );
+        assert!(is_secret_key("client_assertion"));
+        assert!(is_secret_key("x-amz-credential"));
     }
 
     #[test]

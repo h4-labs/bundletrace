@@ -42,6 +42,9 @@ pub fn scan_ai_and_mcp_surface(src: &str, file: &str) -> Vec<Finding> {
         ("StdioClientTransport", "mcp-stdio"),
         ("SSEClientTransport", "mcp-legacy-sse"),
         ("/.well-known/oauth-protected-resource", "oauth-rfc9728"),
+        ("/.well-known/oauth-authorization-server", "oauth-rfc8414"),
+        ("client-metadata.json", "mcp-oauth-cimd"),
+        ("MCP-Protocol-Version", "mcp-protocol-header"),
     ] {
         if let Some(pos) = src.find(needle) {
             let (line, col) = offset_to_line_col(src, pos);
@@ -96,6 +99,16 @@ pub fn is_ai_provider_host(host: &str) -> bool {
             | "api.fireworks.ai"
             | "api.perplexity.ai"
             | "api.x.ai"
+            | "api.tavily.com"
+            | "api.replicate.com"
+            | "api.pinecone.io"
+            | "api.cerebras.ai"
+            | "api.sambanova.ai"
+            | "api.together.ai"
+            | "inference.huggingface.co"
+            | "router.huggingface.co"
+            | "api.voyageai.com"
+            | "api.elevenlabs.io"
     ) || h.contains("bedrock-runtime.")
         || h.ends_with(".openai.azure.com")
         || h.contains("vertexai")
@@ -118,5 +131,17 @@ mod tests {
             .any(|f| f.rule_id == "BT-AI-001" && f.severity == Severity::Low));
         assert!(is_ai_provider_host("api.anthropic.com"));
         assert!(is_ai_provider_host("my-res.openai.azure.com"));
+        assert!(is_ai_provider_host("api.tavily.com"));
+        assert!(is_ai_provider_host("router.huggingface.co"));
+
+        let mcp26 = r#"
+        fetch(base + "/.well-known/oauth-authorization-server");
+        const hdr = { "MCP-Protocol-Version": "2026-07-28" };
+        const cimd = "https://client.example/client-metadata.json";
+        "#;
+        let mhits = scan_ai_and_mcp_surface(mcp26, "mcp.js");
+        assert!(mhits.iter().any(|f| f.snippet == "/.well-known/oauth-authorization-server"));
+        assert!(mhits.iter().any(|f| f.snippet == "MCP-Protocol-Version"));
+        assert!(mhits.iter().any(|f| f.snippet == "client-metadata.json"));
     }
 }

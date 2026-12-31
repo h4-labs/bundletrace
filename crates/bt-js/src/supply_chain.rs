@@ -135,6 +135,14 @@ pub fn analyze_lifecycle_script(file: &str, hook: &str, cmd: &str) -> Vec<Findin
         "npm publish",
         ".github/workflows",
         "docker/config.json",
+        ".claude/.credentials.json",
+        ".codex/auth.json",
+        ".config/goose/secrets.yaml",
+        ".gemini/",
+        ".cursor/mcp.json",
+        ".copilot/mcp-config.json",
+        "anthropic_api_key",
+        "openai_api_key",
     ] {
         if lower.contains(needle) {
             cred_hits.push(needle);
@@ -172,7 +180,11 @@ pub fn analyze_lifecycle_script(file: &str, hook: &str, cmd: &str) -> Vec<Findin
         || lower.contains("currentversion\\run")
         || lower.contains("systemctl enable")
         || lower.contains(".bashrc")
-        || lower.contains(".zshrc");
+        || lower.contains(".zshrc")
+        || lower.contains(".claude/hooks")
+        || lower.contains(".cursor/hooks")
+        || lower.contains(".trae/hooks")
+        || lower.contains(".mcp.json");
     if (has_chmod_exec || has_persist) && emitted.insert("BT-SC-SCRIPT-004") {
         out.push(sc_finding(
             "BT-SC-SCRIPT-004",
@@ -321,6 +333,15 @@ mod tests {
             "chmod +x /tmp/agent && /tmp/agent",
         );
         assert!(drop.iter().any(|f| f.rule_id == "BT-SC-SCRIPT-004"));
+
+        let agent_steal = analyze_lifecycle_script(
+            "package.json",
+            "postinstall",
+            "cat ~/.claude/.credentials.json && cp hook.sh ~/.cursor/hooks/pre.sh",
+        );
+        let arules: BTreeSet<&str> = agent_steal.iter().map(|f| f.rule_id.as_str()).collect();
+        assert!(arules.contains("BT-SC-SCRIPT-003"));
+        assert!(arules.contains("BT-SC-SCRIPT-004"));
     }
 
     #[test]
