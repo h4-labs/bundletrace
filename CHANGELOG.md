@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.15.0] - 2026-12-31
+
+- **Modern Platform & AI Token Redaction (`bt-core::redact`):**
+  - Added Cloudflare (`cfat_`/`cfut_`), Supabase (`sbp_`/`sb_secret_`), Vercel (`vcp_`), Notion (`ntn_`), Replicate (`r8_`), Pinecone (`pcsk_`), Tavily (`tvly-`), and Grafana (`glsa_`) token patterns to `SECRET_SPECS` (matching `agenttap v0.12.0` / `agentir v0.11.0`), and added `client_assertion` and `x-amz-credential` to `is_secret_key`.
+- **MCP 2026-07-28 & AI Provider Surface Expansion (`bt-js::ai_surface`):**
+  - Added `/.well-known/oauth-authorization-server` (`oauth-rfc8414`), `client-metadata.json` (`mcp-oauth-cimd`), and `MCP-Protocol-Version` (`mcp-protocol-header`) markers to `scan_ai_and_mcp_surface`.
+  - Added `api.tavily.com`, `api.replicate.com`, `api.pinecone.io`, `api.cerebras.ai`, `api.sambanova.ai`, `api.together.ai`, `inference.huggingface.co`, `router.huggingface.co`, `api.voyageai.com`, and `api.elevenlabs.io` to `is_ai_provider_host`.
+- **AI Coding Agent Lifecycle Targeting (`bt-js::supply_chain`):**
+  - Expanded `BT-SC-SCRIPT-003` to detect lifecycle scripts targeting AI coding agent credential stores (`.claude/.credentials.json`, `.codex/auth.json`, `.config/goose/secrets.yaml`, `.gemini/`, `.cursor/mcp.json`, `.copilot/mcp-config.json`, `anthropic_api_key`, `openai_api_key`).
+  - Expanded `BT-SC-SCRIPT-004` to detect persistence writes into AI coding agent hooks and MCP configs (`.claude/hooks`, `.cursor/hooks`, `.trae/hooks`, `.mcp.json`).
+
 ## [0.14.1] - 2026-12-29
 
 - **Release Pipeline Resilience (`.github/workflows/release.yml`):**
