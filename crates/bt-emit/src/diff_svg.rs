@@ -283,8 +283,9 @@ pub fn emit_diff_svg(diff: &DiffReport) -> String {
         ));
     }
     out.push_str(&format!(
-        "<text x=\"20\" y=\"{}\" fill=\"#6e7681\" font-size=\"9.5\" font-family=\"ui-monospace,monospace\">Generated offline by bundletrace v0.17.0 (zero-script XSS-escaped SVG)</text>",
-        svg_h - 12
+        "<text x=\"20\" y=\"{}\" fill=\"#6e7681\" font-size=\"9.5\" font-family=\"ui-monospace,monospace\">Generated offline by bundletrace v{} (zero-script XSS-escaped SVG)</text>",
+        svg_h - 12,
+        bt_core::TOOL_VERSION
     ));
     out.push_str("</svg>");
     out

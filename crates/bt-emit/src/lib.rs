@@ -1,6 +1,7 @@
 pub mod contract;
 pub mod cra;
 pub mod cyclonedx;
+pub mod diff_ci;
 pub mod diff_html;
 pub mod diff_svg;
 pub mod html;
@@ -13,6 +14,7 @@ pub mod spdx;
 pub use contract::emit_cli_mcp_contract;
 pub use cra::emit_cra_markdown;
 pub use cyclonedx::emit_cyclonedx_1_7;
+pub use diff_ci::{emit_diff_junit, emit_diff_sarif};
 pub use diff_html::emit_diff_html;
 pub use diff_svg::emit_diff_svg;
 pub use html::emit_html;
