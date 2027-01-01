@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.17.0] - 2027-01-01
+
+### Added
+- **Unified `bundletrace-diff/v1` proof contract (`bt-diff`):** `DiffReport` now emits `schema: "bundletrace-diff/v1"`, deterministic `verdict` (`clear|unchanged|remediated|improved|regressed|mixed`), bounded `regression_score` (`0..1000`), `introduced_count`, and `fixed_count` (`#[serde(default)]` for backwards-compatible snapshot loading).
+- **Standalone zero-script Delta SVG (`bt-emit::diff_svg`, CLI `--format svg`):** renders auth scheme downgrades, IPC regressions, WebMCP schema drift, crypto regressions, added permissions, and finding deltas as an XSS-escaped SVG with `data-verdict`.
+- **`emit_diff_markdown` verdict header** showing verdict, regression score, introduced, and fixed counts.
+
+### Changed
+- Bumped workspace crates, `action.yml`, `npm/package.json`, and `README.md` to `0.17.0`.
+
 ## [0.16.0] - 2026-12-31
 
 ### Added

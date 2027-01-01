@@ -133,6 +133,10 @@ pub fn emit_diff_markdown(diff: &DiffReport) -> String {
         diff.before_target, diff.after_target
     ));
     out.push_str(&format!(
+        "- **Verdict:** `{}` | **Regression score:** `{}/1000` | **Introduced:** `{}` | **Fixed:** `{}`\n",
+        diff.verdict, diff.regression_score, diff.introduced_count, diff.fixed_count
+    ));
+    out.push_str(&format!(
         "- Endpoints: `+{}` / `-{}` (`{}` auth/scheme downgrades)\n",
         diff.endpoints_added.len(),
         diff.endpoints_removed.len(),

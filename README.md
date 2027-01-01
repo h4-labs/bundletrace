@@ -63,7 +63,7 @@ bundletrace scan ./dist --config .bundletrace.yaml --min-confidence high --ignor
 bundletrace scan ./dist --baseline prev-report.json --github-summary --fail-on high
 bundletrace reconcile ./dist --har capture.har --openapi openapi.yaml --fail-on high
 bundletrace audit-cve ./dist --osv-dir ./osv-npm --fail-on critical
-bundletrace diff before.json after.json --format html --out diff.html --fail-on high
+bundletrace diff before.json after.json --format svg --out diff.svg --fail-on high
 ```
 
 ### Sample `bundletrace demo` Output
@@ -92,7 +92,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.16.0
+- uses: h4-labs/bundletrace@v0.17.0
   with:
     target: "dist/"
     format: sarif
