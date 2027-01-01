@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.0] - 2027-01-01
+
+### Added
+- **SARIF 2.1.0 & JUnit XML for `bundletrace diff` (`bt-emit::diff_ci`, CLI `--format sarif|junit`):** emits OASIS SARIF `2.1.0` with SHA-256 `primaryLocationLineHash` fingerprints (`baselineState: "new"`, omitting resolved findings from open results) and strict XML-escaped JUnit XML across findings, auth scheme downgrades, IPC regressions, WebMCP schema drift, added permissions, and crypto regressions.
+
+### Changed
+- `diff_svg` footer now reads `bt_core::TOOL_VERSION` instead of a hardcoded version string.
+- Bumped workspace crates, `action.yml`, and `npm/package.json` to `0.18.0`.
+
 ## [0.17.0] - 2027-01-01
 
 ### Added
