@@ -33,8 +33,22 @@ pub struct WebMcpChange {
     pub after_sha256: String,
 }
 
+fn default_diff_schema() -> String {
+    "bundletrace-diff/v1".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffReport {
+    #[serde(default = "default_diff_schema")]
+    pub schema: String,
+    #[serde(default)]
+    pub verdict: String,
+    #[serde(default)]
+    pub regression_score: u32,
+    #[serde(default)]
+    pub introduced_count: usize,
+    #[serde(default)]
+    pub fixed_count: usize,
     pub before_target: String,
     pub after_target: String,
     pub endpoints_added: Vec<String>,
@@ -367,7 +381,56 @@ pub fn diff_reports(before: &ScanReport, after: &ScanReport) -> DiffReport {
     let findings_new = multiset_diff(&after.findings, &before.findings);
     let findings_resolved = multiset_diff(&before.findings, &after.findings);
 
+    let auth_downgrades = auth_changes.iter().filter(|c| c.scheme_downgrade).count();
+    let introduced_count = findings_new.len()
+        + auth_downgrades
+        + ipc_regressions.len()
+        + webmcp_changed.len()
+        + crypto_regressions.len()
+        + permissions_added.len();
+    let fixed_count = findings_resolved.len();
+    let mut raw_score: u32 = 0;
+    for f in &findings_new {
+        let w: u32 = match f.severity {
+            Severity::Critical => 300,
+            Severity::High => 200,
+            Severity::Medium => 100,
+            Severity::Low => 50,
+            Severity::Info => 15,
+        };
+        raw_score = raw_score.saturating_add(w);
+    }
+    raw_score = raw_score.saturating_add((auth_downgrades as u32).saturating_mul(250));
+    raw_score = raw_score.saturating_add((ipc_regressions.len() as u32).saturating_mul(200));
+    raw_score = raw_score.saturating_add((webmcp_changed.len() as u32).saturating_mul(180));
+    raw_score = raw_score.saturating_add((crypto_regressions.len() as u32).saturating_mul(150));
+    raw_score = raw_score.saturating_add((permissions_added.len() as u32).saturating_mul(100));
+    let regression_score = raw_score.min(1000);
+    let verdict = if introduced_count == 0 && fixed_count == 0 {
+        if findings_new.is_empty() && after.findings.is_empty() {
+            "clear"
+        } else {
+            "unchanged"
+        }
+    } else if introduced_count == 0 {
+        if after.findings.is_empty() {
+            "remediated"
+        } else {
+            "improved"
+        }
+    } else if fixed_count == 0 {
+        "regressed"
+    } else {
+        "mixed"
+    }
+    .to_string();
+
     DiffReport {
+        schema: default_diff_schema(),
+        verdict,
+        regression_score,
+        introduced_count,
+        fixed_count,
         before_target: before.target.clone(),
         after_target: after.target.clone(),
         endpoints_added,
@@ -502,5 +565,48 @@ mod tests {
             normalize_chunk_hash_path("dist/app-mainView.js"),
             "dist/app-mainView.js"
         );
+        assert_eq!(d1.schema, "bundletrace-diff/v1");
+        assert_eq!(d1.verdict, "unchanged");
+        assert_eq!(d1.regression_score, 0);
+        assert_eq!(d1.introduced_count, 0);
+        assert_eq!(d1.fixed_count, 0);
+        assert_eq!(d2.verdict, "regressed");
+        assert_eq!(d2.introduced_count, 1);
+        assert_eq!(d2.regression_score, 200);
+        let d_rem = diff_reports(&before, &empty_report("clean", vec![]));
+        assert_eq!(d_rem.verdict, "remediated");
+        assert_eq!(d_rem.fixed_count, 1);
+        assert_eq!(d_rem.regression_score, 0);
+    }
+
+    #[test]
+    fn diff_score_clamps_and_surface_regressions_set_verdict() {
+        let b = empty_report("v1", vec![]);
+        let a = empty_report(
+            "v2",
+            vec![
+                mk_finding("BT-1", "a.js", 1, "s1", "f1"),
+                mk_finding("BT-2", "a.js", 2, "s2", "f2"),
+                mk_finding("BT-3", "a.js", 3, "s3", "f3"),
+                mk_finding("BT-4", "a.js", 4, "s4", "f4"),
+                mk_finding("BT-5", "a.js", 5, "s5", "f5"),
+            ],
+        );
+        let d = diff_reports(&b, &a);
+        assert_eq!(d.schema, "bundletrace-diff/v1");
+        assert_eq!(d.verdict, "regressed");
+        assert_eq!(d.regression_score, 1000);
+        assert_eq!(d.introduced_count, 5);
+        // Backwards compatibility: legacy JSON omitting schema/verdict still parses.
+        let mut legacy = serde_json::to_value(&d).unwrap();
+        let obj = legacy.as_object_mut().unwrap();
+        obj.remove("schema");
+        obj.remove("verdict");
+        obj.remove("regression_score");
+        obj.remove("introduced_count");
+        obj.remove("fixed_count");
+        let parsed: DiffReport = serde_json::from_value(legacy).unwrap();
+        assert_eq!(parsed.schema, "bundletrace-diff/v1");
+        assert_eq!(parsed.regression_score, 0);
     }
 }

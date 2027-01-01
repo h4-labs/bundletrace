@@ -8,8 +8,8 @@ use bt_core::{
 use bt_diff::{diff_reports, reconcile_surfaces};
 use bt_emit::{
     emit_cli_mcp_contract, emit_cra_markdown, emit_cyclonedx_1_7, emit_diff_html,
-    emit_diff_markdown, emit_html, emit_markdown, emit_openapi_3_1, emit_openvex_0_2,
-    emit_sarif_2_1, emit_spdx_2_3,
+    emit_diff_markdown, emit_diff_svg, emit_html, emit_markdown, emit_openapi_3_1,
+    emit_openvex_0_2, emit_sarif_2_1, emit_spdx_2_3,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
 use bt_ingest::{
@@ -58,6 +58,7 @@ enum DiffFormat {
     Json,
     Markdown,
     Html,
+    Svg,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -1658,6 +1659,7 @@ fn run() -> Result<ExitCode> {
                 DiffFormat::Json => serde_json::to_string_pretty(&diff)?,
                 DiffFormat::Markdown => emit_diff_markdown(&diff),
                 DiffFormat::Html => emit_diff_html(&diff),
+                DiffFormat::Svg => emit_diff_svg(&diff),
             };
             write_output(out.as_deref(), &rendered)?;
             if check_threshold(diff.max_regression_severity(), fail_on) {
