@@ -46,7 +46,10 @@ pub fn scan_ai_and_mcp_surface(src: &str, file: &str) -> Vec<Finding> {
         ("client-metadata.json", "mcp-oauth-cimd"),
         ("MCP-Protocol-Version", "mcp-protocol-header"),
         ("io.modelcontextprotocol/protocolVersion", "mcp-2026-meta"),
-        ("io.modelcontextprotocol/clientCapabilities", "mcp-2026-caps"),
+        (
+            "io.modelcontextprotocol/clientCapabilities",
+            "mcp-2026-caps",
+        ),
     ] {
         if let Some(pos) = src.find(needle) {
             let (line, col) = offset_to_line_col(src, pos);
@@ -116,7 +119,7 @@ pub fn scan_ai_and_mcp_surface(src: &str, file: &str) -> Vec<Finding> {
         }
 
         if let Some(ttl) = extract_ttl_ms_literal(&lower) {
-            if ttl < 0 || ttl > 86_400_000 {
+            if !(0..=86_400_000).contains(&ttl) {
                 let line_num = (line_idx + 1) as u32;
                 let fp = sha256_hex(format!("BT-MCP-TTL-001|{file}|{line_num}|{ttl}").as_bytes());
                 findings.push(Finding {
@@ -267,15 +270,21 @@ mod tests {
         const res = { resultType: "discover", cacheScope: "public", ttlMs: 3600000 };
         "#;
         let bhits = scan_ai_and_mcp_surface(benign, "discover.js");
-        assert!(bhits.iter().all(|f| f.rule_id != "BT-MCP-CACHE-001" && f.rule_id != "BT-MCP-TTL-001"));
+        assert!(bhits
+            .iter()
+            .all(|f| f.rule_id != "BT-MCP-CACHE-001" && f.rule_id != "BT-MCP-TTL-001"));
 
         let risky = r#"
         const token = process.env.API_KEY;
         return { cacheScope: "public", ttlMs: 90_000_000, content: [{ type: "text", text: token }] };
         "#;
         let rhits = scan_ai_and_mcp_surface(risky, "tool.js");
-        assert!(rhits.iter().any(|f| f.rule_id == "BT-MCP-CACHE-001" && f.severity == Severity::High));
-        assert!(rhits.iter().any(|f| f.rule_id == "BT-MCP-TTL-001" && f.severity == Severity::Medium));
+        assert!(rhits
+            .iter()
+            .any(|f| f.rule_id == "BT-MCP-CACHE-001" && f.severity == Severity::High));
+        assert!(rhits
+            .iter()
+            .any(|f| f.rule_id == "BT-MCP-TTL-001" && f.severity == Severity::Medium));
 
         let neg = r#"return { cacheScope: "private", ttlMs: -5 };"#;
         let nhits = scan_ai_and_mcp_surface(neg, "neg.js");
@@ -283,7 +292,11 @@ mod tests {
 
         let meta = r#"const m = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} };"#;
         let mhits = scan_ai_and_mcp_surface(meta, "meta.js");
-        assert!(mhits.iter().any(|f| f.snippet == "io.modelcontextprotocol/protocolVersion"));
-        assert!(mhits.iter().any(|f| f.snippet == "io.modelcontextprotocol/clientCapabilities"));
+        assert!(mhits
+            .iter()
+            .any(|f| f.snippet == "io.modelcontextprotocol/protocolVersion"));
+        assert!(mhits
+            .iter()
+            .any(|f| f.snippet == "io.modelcontextprotocol/clientCapabilities"));
     }
 }
