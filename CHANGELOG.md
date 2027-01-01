@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.19.0] - 2027-01-01
+
+### Added
+- **MCP `2026-07-28` `_meta` & SEP-2549 response-cache checks (`bt-js::ai_surface`):**
+  - Added `io.modelcontextprotocol/protocolVersion` (`mcp-2026-meta`) and `io.modelcontextprotocol/clientCapabilities` (`mcp-2026-caps`) markers to `BT-AI-001`.
+  - Added `BT-MCP-CACHE-001` (`High`, `CWE-524`) detecting `cacheScope: "public"` within 5 lines of credential/env secret references (`authorization`, `bearer`, `api_key`, `process.env`, `secret`, `password`, `credential`, `cookie`).
+  - Added `BT-MCP-TTL-001` (`Medium`, `CWE-613`) detecting negative `ttlMs` literals or `ttlMs > 86,400,000` (24h), matching `agenttap v0.17.0`.
+
+### Changed
+- Bumped workspace crates, `action.yml`, `npm/package.json`, and `README.md` to `0.19.0`.
+
 ## [0.18.0] - 2027-01-01
 
 ### Added

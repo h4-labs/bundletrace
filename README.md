@@ -69,7 +69,7 @@ bundletrace diff before.json after.json --format svg --out diff.svg --fail-on hi
 ### Sample `bundletrace demo` Output
 
 ```text
-bundletrace 0.16.0 — offline synthetic demo (zero network, zero LLM)
+bundletrace 0.19.0 — offline synthetic demo (zero network, zero LLM)
 
 TARGET        : synthetic-demo.asar (electron-asar)
 INVENTORY     : 3 components · 3 endpoints · 1 IPC · 1 WebMCP · 1 Server Actions · 1 crypto
@@ -92,7 +92,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.17.0
+- uses: h4-labs/bundletrace@v0.19.0
   with:
     target: "dist/"
     format: sarif
