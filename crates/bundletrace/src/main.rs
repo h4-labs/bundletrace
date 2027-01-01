@@ -8,8 +8,9 @@ use bt_core::{
 use bt_diff::{diff_reports, reconcile_surfaces};
 use bt_emit::{
     emit_cli_mcp_contract, emit_cra_markdown, emit_cyclonedx_1_7, emit_diff_html, emit_diff_junit,
-    emit_diff_markdown, emit_diff_sarif, emit_diff_svg, emit_html, emit_markdown, emit_openapi_3_1,
-    emit_openvex_0_2, emit_sarif_2_1, emit_spdx_2_3,
+    emit_diff_markdown, emit_diff_sarif, emit_diff_svg, emit_html, emit_intoto_diff,
+    emit_intoto_scan, emit_markdown, emit_openapi_3_1, emit_openvex_0_2, emit_sarif_2_1,
+    emit_spdx_2_3,
 };
 use bt_har::{parse_har_bytes, parse_har_file, parse_openapi_bytes, parse_openapi_file};
 use bt_ingest::{
@@ -51,6 +52,7 @@ enum OutputFormat {
     Cra,
     Spdx,
     Openvex,
+    Intoto,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -61,6 +63,7 @@ enum DiffFormat {
     Svg,
     Sarif,
     Junit,
+    Intoto,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -1069,6 +1072,7 @@ fn render_report(report: &ScanReport, format: OutputFormat, tlp: &str) -> Result
         OutputFormat::Cra => Ok(emit_cra_markdown(report)),
         OutputFormat::Spdx => Ok(serde_json::to_string_pretty(&emit_spdx_2_3(report))?),
         OutputFormat::Openvex => Ok(serde_json::to_string_pretty(&emit_openvex_0_2(report))?),
+        OutputFormat::Intoto => Ok(serde_json::to_string_pretty(&emit_intoto_scan(report))?),
     }
 }
 
@@ -1664,6 +1668,7 @@ fn run() -> Result<ExitCode> {
                 DiffFormat::Svg => emit_diff_svg(&diff),
                 DiffFormat::Sarif => serde_json::to_string_pretty(&emit_diff_sarif(&diff))?,
                 DiffFormat::Junit => emit_diff_junit(&diff),
+                DiffFormat::Intoto => serde_json::to_string_pretty(&emit_intoto_diff(&diff))?,
             };
             write_output(out.as_deref(), &rendered)?;
             if check_threshold(diff.max_regression_severity(), fail_on) {
