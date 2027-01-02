@@ -92,7 +92,7 @@ LOW       BT-API-GHOST-001     high         Undocumented route present in client
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: h4-labs/bundletrace@v0.19.0
+- uses: h4-labs/bundletrace@v0.20.0
   with:
     target: "dist/"
     format: sarif
